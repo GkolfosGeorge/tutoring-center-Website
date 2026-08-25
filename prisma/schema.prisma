@@ -157,15 +157,6 @@ model BlogPost {
   updatedAt   DateTime  @updatedAt
 }
 
-model Teacher {
-  id       String  @id @default(cuid())
-  name     String
-  subject  String
-  bio      String?
-  photoUrl String?
-  order    Int     @default(0)
-}
-
 model SuccessStory {
   id              String   @id @default(cuid())
   firstName       String
@@ -192,6 +183,7 @@ model Group {
   examGroups         ExamGroup[]
   members            StudentGroup[]
   weeklySlots        WeeklySlot[]
+  teacherAssignments TeacherAssignment[]
 }
 
 model StudentGroup {
@@ -251,6 +243,10 @@ model ExamGrade {
   @@unique([examId, studentId])
 }
 
+// ΣΗΜΕΙΩΣΗ: το "ποιος καθηγητής το δίδαξε" ΔΕΝ αποθηκεύεται εδώ — υπολογίζεται
+// live στο query time μέσω TeacherAssignment(groupName→Group, subject), γιατί
+// ένα αποθηκευμένο teacherId μπαγιατεύει (μάθημα καταχωρημένο πριν την
+// ανάθεση καθηγητή, ή ανάθεση που άλλαξε αργότερα) — βλ. CLAUDE.md.
 model ClassEvent {
   id           String   @id @default(cuid())
   groupName    String
@@ -279,4 +275,163 @@ model AnnouncementGroup {
   group          Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@unique([announcementId, groupId])
+}
+
+// ============================================================
+// Αξιολόγηση εκπαιδευτικού έργου
+// ============================================================
+
+enum ClassYear {
+  A_GYMNASIOU
+  B_GYMNASIOU
+  G_GYMNASIOU
+  A_LYKEIOU
+  B_LYKEIOU
+  G_LYKEIOU
+  A_EPAL
+  B_EPAL
+  G_EPAL
+}
+
+enum QuestionCategory {
+  TEACHER
+  SELF
+  INSTITUTION
+  PORTAL
+}
+
+// Πραγματικοί καθηγητές (προσωπικό) — καταχωρούνται από τον admin στο
+// /admin/staff. Χωρίς login/λογαριασμό. Το μάθημα ΔΕΝ ζει εδώ — ένας
+// καθηγητής μπορεί να διδάσκει διαφορετικά μαθήματα σε διαφορετικά τμήματα
+// (π.χ. Μαθηματικά Προσανατολισμού σε ένα τμήμα, Άλγεβρα σε άλλο), οπότε το
+// μάθημα είναι ιδιότητα της ανάθεσης (TeacherAssignment), όχι του ανθρώπου.
+model StaffTeacher {
+  id        String   @id @default(cuid())
+  fullName  String
+  email     String?  @unique
+  phone     String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignments    TeacherAssignment[]
+  teacherAnswers TeacherAnswer[]
+}
+
+// Ανάθεση καθηγητή σε (Τμήμα, μάθημα). Χρησιμοποιείται (α) για να ξέρουμε
+// ποιον καθηγητή να συνδέσουμε αυτόματα σε ClassEvent με ίδιο τμήμα+μάθημα,
+// και (β) για να ξέρουμε ποιους καθηγητές αξιολογεί ο μαθητής (μέσω
+// StudentGroup). Ένα (τμήμα, μάθημα) έχει ΕΝΑΝ καθηγητή — @@unique στο
+// (groupId, subject), όχι στο (teacherId, groupId): ο ίδιος καθηγητής
+// μπορεί κάλλιστα να έχει δύο διαφορετικές αναθέσεις στο ίδιο τμήμα, αν
+// διδάσκει εκεί δύο διαφορετικά μαθήματα.
+model TeacherAssignment {
+  id        String       @id @default(cuid())
+  teacherId String
+  teacher   StaffTeacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  subject   String
+  createdAt DateTime     @default(now())
+
+  @@unique([groupId, subject])
+  @@index([teacherId])
+}
+
+// Versioned ερωτηματολόγιο: επεξεργασία text χωρίς επίπτωση σε ιστορικά
+// submissions. Προσθήκη/αφαίρεση ερώτησης → νέα version.
+model QuestionSet {
+  id        String           @id @default(cuid())
+  category  QuestionCategory
+  version   Int
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+
+  questions Question[]
+
+  @@unique([category, version])
+  @@index([category, isActive])
+}
+
+model Question {
+  id            String      @id @default(cuid())
+  questionSetId String
+  questionSet   QuestionSet @relation(fields: [questionSetId], references: [id])
+  text          String
+  order         Int
+
+  teacherAnswers     TeacherAnswer[]
+  selfAnswers        SelfAnswer[]
+  institutionAnswers InstitutionAnswer[]
+  portalAnswers      PortalAnswer[]
+
+  @@index([questionSetId])
+}
+
+// Μία υποβολή ερωτηματολογίου — ΑΝΩΝΥΜΗ: μόνο η τάξη αποθηκεύεται
+// (server-side, από το classYear του μαθητή). Κανένα foreign key προς User.
+model EvaluationSubmission {
+  id          String    @id @default(cuid())
+  classYear   ClassYear
+  studentName String?
+  submittedAt DateTime  @default(now())
+
+  selfComment        String?
+  institutionComment String?
+
+  teacherAnswers     TeacherAnswer[]
+  selfAnswers        SelfAnswer[]
+  institutionAnswers InstitutionAnswer[]
+  portalAnswers      PortalAnswer[]
+
+  @@index([classYear])
+  @@index([submittedAt])
+}
+
+model TeacherAnswer {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   EvaluationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  teacherId    String
+  teacher      StaffTeacher         @relation(fields: [teacherId], references: [id])
+  questionId   String
+  question     Question             @relation(fields: [questionId], references: [id])
+  value        Int
+  comment      String?
+
+  @@index([submissionId])
+  @@index([teacherId])
+}
+
+model SelfAnswer {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   EvaluationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  questionId   String
+  question     Question             @relation(fields: [questionId], references: [id])
+  value        Int
+
+  @@index([submissionId])
+}
+
+model InstitutionAnswer {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   EvaluationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  questionId   String
+  question     Question             @relation(fields: [questionId], references: [id])
+  value        Int
+
+  @@index([submissionId])
+}
+
+model PortalAnswer {
+  id           String               @id @default(cuid())
+  submissionId String
+  submission   EvaluationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  questionId   String
+  question     Question             @relation(fields: [questionId], references: [id])
+  value        Int
+
+  @@index([submissionId])
 }

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   LayoutDashboard, Users, FolderOpen,
-  FileText, Trophy, LogOut, Menu, GraduationCap, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone
+  FileText, Trophy, LogOut, Menu, GraduationCap, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone, BarChart3, UserSquare2
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Footer from "@/components/layout/Footer";
@@ -18,9 +18,11 @@ const navItems = [
   ANNOUNCEMENTS_ITEM,
   { href: "/admin/calendar", label: "Ημερολόγιο", icon: CalendarDays },
   { href: "/admin/groups", label: "Τμήματα", icon: Layers },
+  { href: "/admin/staff", label: "Διδάσκοντες", icon: UserSquare2 },
   { href: "/admin/students", label: "Μαθητές", icon: Users },
   { href: "/admin/files", label: "Αρχεία", icon: FolderOpen },
   { href: "/admin/exams", label: "Τέστ/Διαγωνίσματα", icon: ClipboardList },
+  { href: "/admin/evaluation", label: "Αξιολόγηση", icon: BarChart3 },
   { href: "/admin/blog", label: "Edu-Shots Blog", icon: FileText },
   { href: "/admin/success-stories", label: "Βαθμοί Πανελληνίων/Επιτυχόντες", icon: Trophy },
 ];
@@ -96,12 +98,6 @@ export default function AdminLayout({
         </nav>
 
         <div className="absolute bottom-4 left-0 right-0 px-3 space-y-1">
-          <Link
-            href="/dashboard"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-400 hover:bg-gray-800 hover:text-white transition-colors"
-          >
-            Portal Μαθητή
-          </Link>
           <button
             onClick={() => signOut({ callbackUrl: "/" })}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-red-400 hover:bg-red-900/30 transition-colors"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, ChevronDown, ChevronRight, Trash2, X, Users, Calendar, Search, Loader2,
@@ -92,18 +93,6 @@ function fmtDate(dateStr: string): string {
   return `${DAYS_GR[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS_GR[d.getUTCMonth()]}`;
 }
 
-function getGroupSubjects(detail: GroupDetail): string[] {
-  const set = new Set<string>();
-  for (const m of detail.members) {
-    if (m.subjects === null) {
-      m.student.enrollments.forEach(e => set.add(e.subject));
-    } else {
-      m.subjects.forEach(s => set.add(s));
-    }
-  }
-  return [...set].sort();
-}
-
 // Subjects this student already has in OTHER groups (not the current one)
 function takenSubjects(
   enrollments: Enrollment[],
@@ -154,17 +143,6 @@ export default function GroupsPage() {
   const [selectedStudentEnrollments, setSelectedStudentEnrollments] = useState<Enrollment[]>([]);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [addingStudent, setAddingStudent] = useState(false);
-
-  // Schedule form
-  const [showScheduleForm, setShowScheduleForm] = useState(false);
-  const [schedSubject, setSchedSubject] = useState("");
-  const [schedDate, setSchedDate] = useState("");
-  const [schedUntil, setSchedUntil] = useState("");
-  const [schedStart, setSchedStart] = useState("16:00");
-  const [schedEnd, setSchedEnd] = useState("18:00");
-  const [schedRoom, setSchedRoom] = useState("");
-  const [schedIsWeekly, setSchedIsWeekly] = useState(true);
-  const [schedulingLoading, setSchedulingLoading] = useState(false);
 
   // ── Data fetching ────────────────────────────────────────────────────────
 
@@ -226,13 +204,11 @@ export default function GroupsPage() {
       setDetail(null);
       setEvents([]);
       setShowAddStudent(false);
-      setShowScheduleForm(false);
       return;
     }
     setExpandedId(group.id);
     setActiveTab("members");
     setShowAddStudent(false);
-    setShowScheduleForm(false);
     setDetail(null);
     await loadDetail(group.id);
     loadEvents(group.name);
@@ -338,52 +314,6 @@ export default function GroupsPage() {
     await loadGroups();
   };
 
-  const createSchedule = async () => {
-    if (!detail || !schedSubject || !schedDate || !schedStart || !schedEnd) return;
-    if (schedIsWeekly && !schedUntil) return;
-    setSchedulingLoading(true);
-    const res = await fetch("/api/class-events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        groupName: detail.name,
-        groupId: detail.id,
-        subject: schedSubject,
-        date: schedDate,
-        startTime: schedStart,
-        endTime: schedEnd,
-        classroom: schedRoom || undefined,
-        repeatUntil: schedIsWeekly ? schedUntil : undefined,
-        repeatWeeks: schedIsWeekly ? undefined : 1,
-        isWeekly: schedIsWeekly,
-      }),
-    });
-    if (res.ok) {
-      setShowScheduleForm(false);
-      setSchedSubject("");
-      setSchedDate("");
-      setSchedUntil("");
-      setSchedRoom("");
-      setSchedIsWeekly(true);
-      await loadEvents(detail.name);
-    } else {
-      alert("Σφάλμα κατά τη δημιουργία προγράμματος");
-    }
-    setSchedulingLoading(false);
-  };
-
-  const deleteSchedule = async (recurrenceId: string | null, eventId: string, subject: string, count: number) => {
-    const msg = recurrenceId
-      ? `Διαγραφή ολόκληρου του προγράμματος "${subject}" (${count} μαθήματα); Θα αφαιρεθεί και από τα ημερολόγια των μαθητών.`
-      : `Διαγραφή μαθήματος "${subject}"; Θα αφαιρεθεί και από τα ημερολόγια των μαθητών.`;
-    if (!confirm(msg)) return;
-    const url = recurrenceId
-      ? `/api/class-events?recurrenceId=${recurrenceId}`
-      : `/api/class-events?id=${eventId}`;
-    await fetch(url, { method: "DELETE" });
-    if (detail) await loadEvents(detail.name);
-  };
-
   // ── Derived values ───────────────────────────────────────────────────────
 
   const inGroupIds = new Set(detail?.members.map(m => m.studentId) ?? []);
@@ -393,8 +323,6 @@ export default function GroupsPage() {
         s.user.name.toLowerCase().includes(studentSearch.toLowerCase())
       )
     : [];
-
-  const groupSubjects = detail ? getGroupSubjects(detail) : [];
 
   // ── Render ───────────────────────────────────────────────────────────────
 
@@ -485,22 +413,12 @@ export default function GroupsPage() {
                   events={events}
                   eventsLoading={eventsLoading}
                   showAddStudent={showAddStudent}
-                  showScheduleForm={showScheduleForm}
                   studentSearch={studentSearch}
                   selectedStudentId={selectedStudentId}
                   selectedStudentEnrollments={selectedStudentEnrollments}
                   selectedSubjects={selectedSubjects}
                   addingStudent={addingStudent}
-                  schedSubject={schedSubject}
-                  schedDate={schedDate}
-                  schedUntil={schedUntil}
-                  schedStart={schedStart}
-                  schedEnd={schedEnd}
-                  schedRoom={schedRoom}
-                  schedIsWeekly={schedIsWeekly}
                   studentsLoading={studentsLoading}
-                  schedulingLoading={schedulingLoading}
-                  groupSubjects={groupSubjects}
                   filteredStudents={filteredStudents}
                   onExpand={() => handleExpand(group)}
                   onDelete={e => deleteGroup(group, e)}
@@ -519,17 +437,6 @@ export default function GroupsPage() {
                   onAddStudent={addStudent}
                   onCancelAddStudent={() => setShowAddStudent(false)}
                   onRemoveMember={removeMember}
-                  onDeleteSchedule={deleteSchedule}
-                  onOpenScheduleForm={() => setShowScheduleForm(true)}
-                  onSchedSubjectChange={setSchedSubject}
-                  onSchedDateChange={setSchedDate}
-                  onSchedUntilChange={setSchedUntil}
-                  onSchedStartChange={setSchedStart}
-                  onSchedEndChange={setSchedEnd}
-                  onSchedRoomChange={setSchedRoom}
-                  onSchedIsWeeklyChange={setSchedIsWeekly}
-                  onCreateSchedule={createSchedule}
-                  onCancelScheduleForm={() => setShowScheduleForm(false)}
                 />
               ))}
             </div>
@@ -551,22 +458,12 @@ type GroupCardProps = {
   events: ClassEvent[];
   eventsLoading: boolean;
   showAddStudent: boolean;
-  showScheduleForm: boolean;
   studentSearch: string;
   selectedStudentId: string | null;
   selectedStudentEnrollments: Enrollment[];
   selectedSubjects: string[];
   addingStudent: boolean;
-  schedSubject: string;
-  schedDate: string;
-  schedUntil: string;
-  schedStart: string;
-  schedEnd: string;
-  schedRoom: string;
-  schedIsWeekly: boolean;
   studentsLoading: boolean;
-  schedulingLoading: boolean;
-  groupSubjects: string[];
   filteredStudents: StudentSummary[];
   onExpand: () => void;
   onDelete: (e: React.MouseEvent) => void;
@@ -578,17 +475,6 @@ type GroupCardProps = {
   onAddStudent: () => void;
   onCancelAddStudent: () => void;
   onRemoveMember: (m: Member) => void;
-  onDeleteSchedule: (recurrenceId: string | null, eventId: string, subject: string, count: number) => void;
-  onOpenScheduleForm: () => void;
-  onSchedSubjectChange: (v: string) => void;
-  onSchedDateChange: (v: string) => void;
-  onSchedUntilChange: (v: string) => void;
-  onSchedStartChange: (v: string) => void;
-  onSchedEndChange: (v: string) => void;
-  onSchedRoomChange: (v: string) => void;
-  onSchedIsWeeklyChange: (v: boolean) => void;
-  onCreateSchedule: () => void;
-  onCancelScheduleForm: () => void;
 };
 
 const DAYS_FULL = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
@@ -625,17 +511,13 @@ function formatSummaryDate(iso: string) {
 
 function GroupCard({
   group, expandedId, detail, detailLoading, activeTab,
-  events, eventsLoading, showAddStudent, showScheduleForm,
+  events, eventsLoading, showAddStudent,
   studentSearch, selectedStudentId, selectedStudentEnrollments,
-  selectedSubjects, addingStudent, schedSubject, schedDate, schedUntil,
-  schedStart, schedEnd, schedRoom, schedIsWeekly, studentsLoading, schedulingLoading,
-  groupSubjects, filteredStudents,
+  selectedSubjects, addingStudent, studentsLoading,
+  filteredStudents,
   onExpand, onDelete, onTabChange, onOpenAddStudent, onStudentSearch,
   onSelectStudent, onToggleSubject, onAddStudent, onCancelAddStudent,
-  onRemoveMember, onDeleteSchedule, onOpenScheduleForm,
-  onSchedSubjectChange, onSchedDateChange, onSchedUntilChange, onSchedStartChange,
-  onSchedEndChange, onSchedRoomChange, onSchedIsWeeklyChange,
-  onCreateSchedule, onCancelScheduleForm,
+  onRemoveMember,
 }: GroupCardProps) {
   const isExpanded = expandedId === group.id;
   const isDetailForThisGroup = detail?.id === group.id;
@@ -851,16 +733,22 @@ function GroupCard({
                   </div>
                 )}
 
-                {/* ── Schedule tab ── */}
+                {/* ── Schedule tab (read-only — ενημερωτικό, ίδιο με το Ημερολόγιο) ── */}
                 {activeTab === "schedule" && (
                   <div className="space-y-3">
+                    <p className="text-xs text-gray-400">
+                      Μόνο για ενημέρωση — η καταχώρηση/τροποποίηση προγράμματος γίνεται στην{" "}
+                      <Link href="/admin/calendar" className="text-blue-600 hover:underline">
+                        καρτέλα Ημερολόγιο
+                      </Link>.
+                    </p>
                     {eventsLoading ? (
                       <div className="flex justify-center py-8">
                         <Loader2 className="w-5 h-5 animate-spin text-blue-400" />
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {scheduleSummaries.length === 0 && !showScheduleForm && (
+                        {scheduleSummaries.length === 0 && (
                           <p className="text-sm text-gray-400 text-center py-6">
                             Δεν υπάρχουν προγραμματισμένα μαθήματα
                           </p>
@@ -889,140 +777,10 @@ function GroupCard({
                                 <p className="text-[11px] text-gray-400 mt-0.5">{s.count} μαθήματα</p>
                               )}
                             </div>
-                            <button
-                              onClick={() => onDeleteSchedule(s.recurrenceId, s.firstEventId, s.subject, s.count)}
-                              className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0"
-                              title={s.recurrenceId ? "Διαγραφή ολόκληρου προγράμματος" : "Διαγραφή"}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
                           </div>
                         ))}
                       </div>
                     )}
-
-                    {!showScheduleForm && (
-                      <Button variant="outline" size="sm" onClick={onOpenScheduleForm} className="gap-1.5 mt-1">
-                        <Plus className="w-3.5 h-3.5" />
-                        Νέο Μάθημα / Πρόγραμμα
-                      </Button>
-                    )}
-
-                    <AnimatePresence>
-                      {showScheduleForm && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -6 }}
-                          className="border border-blue-100 bg-blue-50/40 rounded-xl p-4 space-y-4 mt-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-sm font-semibold text-gray-700">Δημιουργία Προγράμματος</h4>
-                            <button onClick={onCancelScheduleForm} className="text-gray-400 hover:text-gray-600">
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          {groupSubjects.length === 0 ? (
-                            <p className="text-sm text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
-                              Δεν υπάρχουν μαθήματα στο τμήμα — προσθέστε πρώτα μαθητές με εγγεγραμμένα μαθήματα.
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                              <div className="col-span-2">
-                                <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">Μάθημα</label>
-                                <select
-                                  value={schedSubject}
-                                  onChange={e => onSchedSubjectChange(e.target.value)}
-                                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                  <option value="">Επιλογή μαθήματος...</option>
-                                  {groupSubjects.map(s => <option key={s} value={s}>{s}</option>)}
-                                </select>
-                              </div>
-
-                              <div className={schedIsWeekly ? "" : "col-span-2"}>
-                                <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">
-                                  {schedIsWeekly ? "Από" : "Ημερομηνία"}
-                                </label>
-                                <Input type="date" value={schedDate} onChange={e => onSchedDateChange(e.target.value)} />
-                              </div>
-                              {schedIsWeekly && (
-                                <div>
-                                  <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">Έως</label>
-                                  <Input
-                                    type="date"
-                                    value={schedUntil}
-                                    min={schedDate || undefined}
-                                    onChange={e => onSchedUntilChange(e.target.value)}
-                                  />
-                                </div>
-                              )}
-
-                              <div>
-                                <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">Ώρα έναρξης</label>
-                                <Input type="text" placeholder="π.χ. 16:00" value={schedStart} onChange={e => onSchedStartChange(e.target.value)} />
-                              </div>
-
-                              <div>
-                                <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">Ώρα λήξης</label>
-                                <Input type="text" placeholder="π.χ. 18:00" value={schedEnd} onChange={e => onSchedEndChange(e.target.value)} />
-                              </div>
-
-                              <div>
-                                <label className="text-xs font-medium text-gray-600 mb-1.5 block uppercase tracking-wide">Αίθουσα (προαιρετικό)</label>
-                                <Input placeholder="Π.χ. Α1" value={schedRoom} onChange={e => onSchedRoomChange(e.target.value)} />
-                              </div>
-
-                              <div className="col-span-2">
-                                <label className="text-xs font-medium text-gray-600 mb-2 block uppercase tracking-wide">Τύπος Μαθήματος</label>
-                                <div className="flex gap-3">
-                                  <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                      type="radio"
-                                      checked={schedIsWeekly}
-                                      onChange={() => onSchedIsWeeklyChange(true)}
-                                      className="text-blue-600"
-                                    />
-                                    <span className="text-sm text-gray-700">Εβδομαδιαία επανάληψη</span>
-                                  </label>
-                                  <label className="flex items-center gap-2 cursor-pointer">
-                                    <input
-                                      type="radio"
-                                      checked={!schedIsWeekly}
-                                      onChange={() => onSchedIsWeeklyChange(false)}
-                                      className="text-blue-600"
-                                    />
-                                    <span className="text-sm text-gray-700">Έκτακτο / Αναπλήρωση</span>
-                                  </label>
-                                </div>
-                                {schedIsWeekly && schedDate && schedUntil && (
-                                  <p className="text-xs text-blue-600 mt-1">
-                                    Κάθε {DAYS_FULL[new Date(schedDate + "T00:00:00Z").getUTCDay()]} · {schedStart}–{schedEnd} · έως {formatSummaryDate(schedUntil)}
-                                  </p>
-                                )}
-                              </div>
-
-                              <div className="col-span-2 flex gap-2 pt-1">
-                                <Button
-                                  size="sm"
-                                  onClick={onCreateSchedule}
-                                  disabled={schedulingLoading || !schedSubject || !schedDate || !schedStart || !schedEnd || (schedIsWeekly && !schedUntil)}
-                                  className="gap-1.5"
-                                >
-                                  {schedulingLoading
-                                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    : <Calendar className="w-3.5 h-3.5" />
-                                  }
-                                  Δημιουργία
-                                </Button>
-                                <Button variant="ghost" size="sm" onClick={onCancelScheduleForm}>Άκυρο</Button>
-                              </div>
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
                 )}
               </div>

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 
 const navLinks = [
   { href: "/", label: "Αρχική" },
-  { href: "/teachers", label: "Καθηγητές" },
   { href: "/success-stories", label: "Επιτυχόντες" },
   { href: "/blog", label: "Edu-Shots" },
 ];

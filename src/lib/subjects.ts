@@ -47,7 +47,7 @@ const DIRECTION_SUBJECTS: Record<string, Record<string, string[]>> = {
   },
   "Β' Λυκείου": {
     "":           [],
-    "Θετική":     ["Μαθηματικά Προσανατολισμού", "Φυσική Προσανατολισμού", "Χημεία"],
+    "Θετική":     ["Μαθηματικά Προσανατολισμού", "Φυσική Προσανατολισμού", "Φυσική Γενικής Παιδείας", "Χημεία"],
     "Θεωρητική":  ["Αρχαία", "Λατινικά"],
   },
   "Γ' Λυκείου": {
@@ -83,6 +83,14 @@ export function getAllSubjectsForClassYear(classYear: string): string[] {
   const set = new Set(general);
   for (const subs of Object.values(directionMap)) for (const s of subs) set.add(s);
   return Array.from(set);
+}
+
+// Every subject offered anywhere in the school, flattened — used where a
+// choice isn't scoped to one class year (e.g. picking a teacher's subject).
+export function getAllOfferedSubjects(): string[] {
+  const set = new Set<string>();
+  for (const cy of CLASS_YEARS) for (const s of getAllSubjectsForClassYear(cy)) set.add(s);
+  return Array.from(set).sort();
 }
 
 // Top-level folders for the course-files browser (admin + student). ΕΠΑΛ grades

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  CalendarDays, BookOpen, UserX, FolderOpen,
+  CalendarDays, BookOpen, UserX, FolderOpen, Star,
   Menu, GraduationCap, ChevronRight, Bell
 } from "lucide-react";
 import { signOut } from "next-auth/react";
@@ -20,6 +20,7 @@ const navItems = [
   { href: "/dashboard/grades", label: "Βαθμοί", icon: BookOpen },
   { href: "/dashboard/absences", label: "Απουσίες", icon: UserX },
   { href: "/dashboard/files", label: "Αρχεία", icon: FolderOpen },
+  { href: "/dashboard/evaluation", label: "Αξιολόγηση", icon: Star },
 ];
 
 export default function DashboardLayout({
