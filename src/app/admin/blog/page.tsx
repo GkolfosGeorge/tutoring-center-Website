@@ -15,6 +15,7 @@ type Post = {
   slug: string;
   content: string;
   excerpt: string | null;
+  imageUrl: string | null;
   published: boolean;
   publishedAt: string | null;
   createdAt: string;
@@ -25,7 +26,7 @@ export default function AdminBlogPage() {
   const [showForm, setShowForm] = useState(false);
   const [editPost, setEditPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ title: "", content: "", excerpt: "", published: false });
+  const [form, setForm] = useState({ title: "", content: "", excerpt: "", imageUrl: "", published: false });
 
   async function load() {
     const res = await fetch("/api/blog?admin=1");
@@ -36,13 +37,19 @@ export default function AdminBlogPage() {
 
   function startEdit(post: Post) {
     setEditPost(post);
-    setForm({ title: post.title, content: post.content, excerpt: post.excerpt ?? "", published: post.published });
+    setForm({
+      title: post.title,
+      content: post.content,
+      excerpt: post.excerpt ?? "",
+      imageUrl: post.imageUrl ?? "",
+      published: post.published,
+    });
     setShowForm(true);
   }
 
   function resetForm() {
     setEditPost(null);
-    setForm({ title: "", content: "", excerpt: "", published: false });
+    setForm({ title: "", content: "", excerpt: "", imageUrl: "", published: false });
     setShowForm(false);
   }
 
@@ -95,6 +102,10 @@ export default function AdminBlogPage() {
                   <Input value={form.excerpt} onChange={e => setForm({...form, excerpt: e.target.value})} placeholder="Προαιρετικό - αυτόματο αν αφεθεί κενό" />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Εικόνα (URL)</label>
+                  <Input value={form.imageUrl} onChange={e => setForm({...form, imageUrl: e.target.value})} placeholder="Προαιρετικό - https://..." />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Περιεχόμενο</label>
                   <textarea
                     value={form.content}
@@ -137,7 +148,12 @@ export default function AdminBlogPage() {
             <div className="space-y-2">
               {posts.map((post) => (
                 <div key={post.id} className="flex items-start justify-between py-3 px-2 border-b border-gray-100 last:border-0 hover:bg-gray-50 rounded-lg">
-                  <div className="flex-1 min-w-0">
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    {post.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element -- admin-entered arbitrary URL
+                      <img src={post.imageUrl} alt="" className="w-14 h-14 rounded-lg object-cover shrink-0" />
+                    )}
+                    <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-medium text-gray-900">{post.title}</p>
                       <Badge variant={post.published ? "success" : "secondary"}>
@@ -149,6 +165,7 @@ export default function AdminBlogPage() {
                         ? `Δημοσιεύθηκε ${formatDate(post.publishedAt)}`
                         : `Δημιουργήθηκε ${formatDate(post.createdAt)}`}
                     </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 ml-4 shrink-0">
                     <Button size="icon" variant="ghost" onClick={() => startEdit(post)}>

@@ -22,18 +22,24 @@ export default async function BlogPage() {
         <div className="space-y-6">
           {posts.map((post) => (
             <Link key={post.id} href={`/blog/${post.slug}`}>
-              <div className="border border-gray-200 rounded-2xl p-6 hover:border-blue-300 hover:shadow-sm transition-all group">
-                <div className="flex items-center gap-2 text-xs text-gray-400 mb-3">
-                  <Calendar className="w-3.5 h-3.5" />
-                  {post.publishedAt ? formatDate(post.publishedAt) : ""}
-                </div>
-                <h2 className="text-xl font-semibold text-gray-900 group-hover:text-blue-600 transition-colors mb-2">
-                  {post.title}
-                </h2>
-                {post.excerpt && <p className="text-gray-500 text-sm line-clamp-2">{post.excerpt}</p>}
-                <div className="flex items-center gap-1 text-blue-600 text-sm font-medium mt-4">
-                  Διαβάστε
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <div className="border border-gray-200 rounded-2xl overflow-hidden hover:border-blue-300 hover:shadow-sm transition-all group">
+                {post.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- admin-entered arbitrary URL
+                  <img src={post.imageUrl} alt={post.title} className="w-full aspect-video object-cover" />
+                )}
+                <div className="p-6">
+                  <div className="flex items-center gap-2 text-xs text-gray-400 mb-3">
+                    <Calendar className="w-3.5 h-3.5" />
+                    {post.publishedAt ? formatDate(post.publishedAt) : ""}
+                  </div>
+                  <h2 className="text-xl font-semibold text-gray-900 group-hover:text-blue-600 transition-colors mb-2">
+                    {post.title}
+                  </h2>
+                  {post.excerpt && <p className="text-gray-500 text-sm line-clamp-2">{post.excerpt}</p>}
+                  <div className="flex items-center gap-1 text-blue-600 text-sm font-medium mt-4">
+                    Διαβάστε
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
               </div>
             </Link>

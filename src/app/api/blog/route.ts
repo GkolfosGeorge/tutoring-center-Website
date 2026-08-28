@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { title, content, excerpt, published } = await req.json();
+  const { title, content, excerpt, imageUrl, published } = await req.json();
 
   let slug = slugify(title);
   const existing = await prisma.blogPost.findUnique({ where: { slug } });
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       slug,
       content,
       excerpt: excerpt || content.substring(0, 150) + "...",
+      imageUrl: imageUrl || null,
       published: published ?? false,
       publishedAt: published ? new Date() : null,
     },

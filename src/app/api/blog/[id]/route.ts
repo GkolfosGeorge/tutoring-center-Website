@@ -12,7 +12,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;
-  const { title, content, excerpt, published } = await req.json();
+  const { title, content, excerpt, imageUrl, published } = await req.json();
 
   const post = await prisma.blogPost.update({
     where: { id },
@@ -20,6 +20,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       title,
       content,
       excerpt,
+      imageUrl: imageUrl || null,
       published,
       publishedAt: published ? new Date() : null,
     },

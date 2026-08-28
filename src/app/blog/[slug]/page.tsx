@@ -23,7 +23,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         {post.publishedAt ? formatDate(post.publishedAt) : ""}
       </div>
 
-      <h1 className="text-3xl font-bold text-gray-900 mb-8">{post.title}</h1>
+      <h1 className="text-3xl font-bold text-gray-900 mb-6">{post.title}</h1>
+
+      {post.imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- admin-entered arbitrary URL
+        <img src={post.imageUrl} alt={post.title} className="w-full rounded-2xl mb-8 aspect-video object-cover" />
+      )}
 
       <div className="prose prose-gray max-w-none text-gray-700 leading-relaxed whitespace-pre-wrap">
         {post.content}
