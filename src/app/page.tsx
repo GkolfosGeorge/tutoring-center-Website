@@ -1,29 +1,30 @@
 import HeroSection from "@/components/home/HeroSection";
-import FeaturesSection from "@/components/home/FeaturesSection";
-import SpacesSection from "@/components/home/SpacesSection";
-import SuccessPreview from "@/components/home/SuccessPreview";
-import BlogPreview from "@/components/home/BlogPreview";
+import AboutCarousel from "@/components/AboutCarousel";
+import QuickAccessRow from "@/components/home/QuickAccessRow";
+import ServicesSection from "@/components/home/ServicesSection";
+import EduShots from "@/components/home/EduShots";
 import { prisma } from "@/lib/prisma";
+import { getLatestNews } from "@/lib/newsFeed";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [successes, posts] = await Promise.all([
-    prisma.successStory.findMany({ orderBy: { order: "asc" }, take: 4 }),
+  const [posts, news] = await Promise.all([
     prisma.blogPost.findMany({
       where: { published: true },
       orderBy: { publishedAt: "desc" },
       take: 3,
     }),
+    getLatestNews(4),
   ]);
 
   return (
     <>
       <HeroSection />
-      <FeaturesSection />
-      <SpacesSection />
-      <SuccessPreview stories={successes} />
-      <BlogPreview posts={posts} />
+      <AboutCarousel />
+      <QuickAccessRow news={news} />
+      <ServicesSection />
+      <EduShots posts={posts} />
     </>
   );
 }
