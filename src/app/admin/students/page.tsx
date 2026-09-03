@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Trash2, Users, Key, ChevronRight, ChevronDown, X } from "lucide-react";
+import { Plus, Trash2, Users, Key, ChevronRight, ChevronDown, X, Search } from "lucide-react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  CLASS_YEARS, CLASS_YEAR_TREE, DIRECTIONS_BY_CLASS, LYCEUM_WITH_DIRECTIONS,
+  CLASS_YEARS, DIRECTIONS_BY_CLASS, LYCEUM_WITH_DIRECTIONS,
   getSubjectsForStudent,
 } from "@/lib/subjects";
 
@@ -23,13 +23,12 @@ type Student = {
 
 type Group = { id: string; name: string };
 
-// ── Hierarchy: bucket (Γυμνάσιο/Λύκειο/ΕΠΑΛ) → class year → τμήμα → students ──
+// ── Hierarchy: class year → τμήμα → students ──
 
 const NO_GROUP_KEY = "__no_group__";
 
 type GroupNode = { key: string; label: string; students: Student[] };
 type YearNode = { year: string; groups: GroupNode[]; total: number };
-type BucketNode = { label: string; years: YearNode[]; total: number };
 
 function buildYearNode(year: string, students: Student[]): YearNode {
   const yearStudents = students.filter(s => s.classYear === year);
@@ -52,14 +51,6 @@ function buildYearNode(year: string, students: Student[]): YearNode {
   });
   for (const g of groups) g.students.sort((a, b) => a.user.name.localeCompare(b.user.name, "el"));
   return { year, groups, total: yearStudents.length };
-}
-
-function buildBucketTree(students: Student[]): BucketNode[] {
-  return CLASS_YEAR_TREE.map(bucket => {
-    const years = bucket.years.map(y => buildYearNode(y, students));
-    const total = years.reduce((sum, y) => sum + y.total, 0);
-    return { label: bucket.label, years, total };
-  });
 }
 
 type SubjectRow = {
@@ -172,15 +163,8 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [subjectRows, setSubjectRows] = useState<SubjectRow[]>([]);
-  const [expandedYears, setExpandedYears] = useState<Set<string>>(new Set());
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-
-  function toggleYear(key: string) {
-    setExpandedYears(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  }
-  function toggleGroup(key: string) {
-    setExpandedGroups(prev => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  }
+  const [listSearch, setListSearch] = useState("");
+  const [openYear, setOpenYear] = useState<string | null>(null);
 
   async function loadStudents() {
     const res = await fetch("/api/students");
@@ -193,8 +177,6 @@ export default function StudentsPage() {
   }
 
   useEffect(() => { loadStudents(); loadGroups(); }, []);
-
-  const bucketTree = useMemo(() => buildBucketTree(students), [students]);
 
   useEffect(() => {
     const subjects = getSubjectsForStudent(form.classYear, form.direction || null);
@@ -295,7 +277,16 @@ export default function StudentsPage() {
           <h1 className="text-2xl font-bold text-gray-900">Μαθητές</h1>
           <p className="text-gray-500 mt-1">{students.length} εγγεγραμμένοι</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Input
+              value={listSearch}
+              onChange={e => setListSearch(e.target.value)}
+              placeholder="Αναζήτηση μαθητή..."
+              className="pl-9 w-56"
+            />
+          </div>
           <Button onClick={() => setShowForm(!showForm)}>
             <Plus className="w-4 h-4 mr-2" />
             Νέος Μαθητής
@@ -508,7 +499,7 @@ export default function StudentsPage() {
         )}
       </AnimatePresence>
 
-      {/* Student hierarchy: Γυμνάσιο / Α'-Β'-Γ' Λυκείου / ΕΠΑΛ, each with τμήματα → students */}
+      {/* ═══════════════ Λίστα Μαθητών: αναζήτηση ή τάξη → τμήματα ═══════════════ */}
       {students.length === 0 ? (
         <Card>
           <CardContent className="pt-5">
@@ -518,121 +509,123 @@ export default function StudentsPage() {
             </div>
           </CardContent>
         </Card>
+      ) : listSearch.trim() ? (
+        <Card>
+          <CardContent className="pt-5">
+            <SearchResults students={students} query={listSearch} onDelete={handleDelete} />
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start">
-          {bucketTree.map(bucket => (
-            <div key={bucket.label} className="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col">
-              <div className="px-3 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-700">{bucket.label}</h3>
-                <span className="text-xs text-gray-400">{bucket.total}</span>
-              </div>
-              <div className="p-2 overflow-y-auto" style={{ maxHeight: "72vh" }}>
-                {bucket.total === 0 ? (
-                  <p className="text-xs text-gray-300 italic text-center py-8">Κανένας μαθητής</p>
-                ) : bucket.years.length > 1 ? (
-                  bucket.years.map(yearNode => {
-                    const yKey = `${bucket.label}::${yearNode.year}`;
-                    const open = expandedYears.has(yKey);
-                    return (
-                      <div key={yKey} className="mb-1">
-                        <button onClick={() => toggleYear(yKey)}
-                          className="w-full flex items-center justify-between px-2 py-2 rounded-lg hover:bg-gray-50 text-left">
-                          <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                            {open ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
-                            {yearNode.year}
-                          </span>
-                          <span className="text-xs text-gray-400">{yearNode.total}</span>
-                        </button>
-                        <AnimatePresence>
-                          {open && (
-                            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
-                              exit={{ opacity: 0, height: 0 }} className="overflow-hidden pl-3">
-                              {yearNode.total === 0 ? (
-                                <p className="text-xs text-gray-300 italic px-2 py-2">Κανένας μαθητής</p>
-                              ) : (
-                                yearNode.groups.map(g => (
-                                  <GroupBranch key={g.key} pathKey={yKey} node={g}
-                                    expandedGroups={expandedGroups} onToggleGroup={toggleGroup} onDelete={handleDelete} />
-                                ))
-                              )}
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
+        <div className="space-y-3">
+          {CLASS_YEARS.map(year => {
+            const count = students.filter(s => s.classYear === year).length;
+            const isOpen = openYear === year;
+            return (
+              <div key={year} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div
+                  className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-gray-50 transition-colors select-none"
+                  onClick={() => setOpenYear(isOpen ? null : year)}
+                >
+                  <div className="w-9 h-9 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-gray-900">{year}</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">{count} μαθητές</p>
+                  </div>
+                  {isOpen ? <ChevronDown className="w-5 h-5 text-gray-400" /> : <ChevronRight className="w-5 h-5 text-gray-400" />}
+                </div>
+                <AnimatePresence>
+                  {isOpen && (
+                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }} className="overflow-hidden border-t border-gray-100">
+                      <div className="p-5">
+                        <YearStudentList year={year} students={students} onDelete={handleDelete} />
                       </div>
-                    );
-                  })
-                ) : (
-                  bucket.years[0].groups.map(g => (
-                    <GroupBranch key={g.key} pathKey={`${bucket.label}::${bucket.years[0].year}`} node={g}
-                      expandedGroups={expandedGroups} onToggleGroup={toggleGroup} onDelete={handleDelete} />
-                  ))
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
-
     </div>
   );
 }
 
-// ── Τμήμα branch: collapsible group header + student rows ──────────────────
+// ── Λίστα Μαθητών helpers ────────────────────────────────────────────────────
 
-function GroupBranch({
-  pathKey, node, expandedGroups, onToggleGroup, onDelete,
-}: {
-  pathKey: string;
-  node: GroupNode;
-  expandedGroups: Set<string>;
-  onToggleGroup: (key: string) => void;
+function YearStudentList({ year, students, onDelete }: {
+  year: string;
+  students: Student[];
   onDelete: (id: string, name: string) => void;
 }) {
-  const gKey = `${pathKey}::${node.key}`;
-  const open = expandedGroups.has(gKey);
+  const yearNode = useMemo(() => buildYearNode(year, students), [year, students]);
+  if (yearNode.total === 0) {
+    return <p className="text-sm text-gray-400 text-center py-6">Κανένας μαθητής σε αυτή την τάξη.</p>;
+  }
   return (
-    <div className="mb-0.5">
-      <button onClick={() => onToggleGroup(gKey)}
-        className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-gray-50 text-left">
-        <span className={`text-xs font-medium flex items-center gap-1.5 truncate ${node.key === NO_GROUP_KEY ? "text-gray-400 italic" : "text-purple-700"}`}>
-          {open ? <ChevronDown className="w-3 h-3 text-gray-400 shrink-0" /> : <ChevronRight className="w-3 h-3 text-gray-400 shrink-0" />}
-          <span className="truncate">{node.label}</span>
-        </span>
-        <span className="text-[11px] text-gray-400 shrink-0 ml-1">{node.students.length}</span>
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }} className="overflow-hidden pl-4">
-            {node.students.map(s => (
-              <div key={s.id} className="flex items-center justify-between gap-1 py-1.5 pr-1 border-b border-gray-50 last:border-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-semibold text-[10px] shrink-0">
-                    {s.user.name.charAt(0)}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-gray-900 truncate">{s.user.name}</p>
-                    <p className="text-[10px] text-gray-400 truncate flex items-center gap-1">
-                      <Key className="w-2.5 h-2.5" />{s.user.username}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <Link href={`/admin/students/${s.id}`}>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title="Καρτέλα">
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </Link>
-                  <Button size="icon" variant="ghost" onClick={() => onDelete(s.id, s.user.name)}
-                    className="h-6 w-6 text-red-400 hover:bg-red-50" title="Διαγραφή">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="space-y-4">
+      {yearNode.groups.map(g => (
+        <div key={g.key}>
+          <h4 className={`text-xs font-semibold uppercase tracking-wide mb-1.5 ${g.key === NO_GROUP_KEY ? "text-gray-400" : "text-purple-600"}`}>
+            {g.label} <span className="text-gray-300 font-normal">({g.students.length})</span>
+          </h4>
+          <div className="space-y-0.5">
+            {g.students.map(s => <StudentRow key={s.id} student={s} onDelete={onDelete} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SearchResults({ students, query, onDelete }: {
+  students: Student[];
+  query: string;
+  onDelete: (id: string, name: string) => void;
+}) {
+  const q = query.trim().toLowerCase();
+  const matches = students
+    .filter(s => s.user.name.toLowerCase().includes(q))
+    .sort((a, b) => a.user.name.localeCompare(b.user.name, "el"));
+  if (matches.length === 0) {
+    return <p className="text-sm text-gray-400 text-center py-6">Δεν βρέθηκε μαθητής.</p>;
+  }
+  return (
+    <div className="space-y-0.5">
+      {matches.map(s => <StudentRow key={s.id} student={s} onDelete={onDelete} showClassYear />)}
+    </div>
+  );
+}
+
+function StudentRow({ student, onDelete, showClassYear }: {
+  student: Student;
+  onDelete: (id: string, name: string) => void;
+  showClassYear?: boolean;
+}) {
+  const groupNames = student.groups.map(g => g.group.name);
+  return (
+    <div className="flex items-center justify-between gap-2 py-2 px-2 rounded-lg hover:bg-gray-50 border-b border-gray-50 last:border-0">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-gray-900">{student.user.name}</p>
+        <p className="text-xs text-gray-400 flex items-center gap-2 flex-wrap mt-0.5">
+          {showClassYear && <span>{student.classYear}{groupNames.length > 0 && ` · ${groupNames.join(", ")}`}</span>}
+          <span className="flex items-center gap-1"><Key className="w-2.5 h-2.5" />{student.user.username}</span>
+        </p>
+      </div>
+      <div className="flex items-center gap-0.5 shrink-0">
+        <Link href={`/admin/students/${student.id}`}>
+          <Button size="icon" variant="ghost" className="h-7 w-7" title="Καρτέλα">
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </Link>
+        <Button size="icon" variant="ghost" onClick={() => onDelete(student.id, student.user.name)}
+          className="h-7 w-7 text-red-400 hover:bg-red-50" title="Διαγραφή">
+          <Trash2 className="w-4 h-4" />
+        </Button>
+      </div>
     </div>
   );
 }
