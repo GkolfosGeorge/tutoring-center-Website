@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     name, username, password, classYear, direction,
     groupIds, schoolYear, firstName, lastName, phone, email,
     fatherName, fatherPhone, motherName, motherPhone, primaryContact,
-    parentEmail, address, comments,
+    parentEmail, address, comments, afm, doy,
   } = await req.json();
 
   const existing = await prisma.user.findUnique({ where: { username } });
@@ -59,6 +59,7 @@ export async function POST(req: NextRequest) {
           primaryContact: primaryContact || null,
           parentEmail: parentEmail || null, address: address || null,
           comments: comments || null,
+          afm: afm || null, doy: doy || null,
           ...(groupIds?.length > 0 ? {
             groups: {
               create: (groupIds as string[]).map((groupId: string) => ({ groupId })),

@@ -67,15 +67,15 @@
 Αποφασίστηκε ρητά (λόγοι ασφάλειας/διακριτικότητας — οι γονείς ενημερώνονται πλέον με άλλο τρόπο, εκτός εφαρμογής) να μην εμφανίζεται ΚΑΘΟΛΟΥ τίποτα σχετικό με χρήματα στην εφαρμογή. Αφαιρέθηκαν εντελώς (UI + API + Prisma models, με πραγματικό migration στη Neon — τα δεδομένα ήταν δοκιμαστικά, καμία απώλεια πραγματικών εγγραφών):
 - **Models `Payment` και `Receipt`** (και τα relations τους από το `StudentProfile`) — `DROP TABLE` και στα δύο.
 - **`StudentProfile.tuitionBalance`** (υπόλοιπο διδάκτρων) — `DROP COLUMN`.
-- **`StudentProfile.afm`/`doy`** (ΑΦΜ/ΔΟΥ) — υπήρχαν αποκλειστικά για έκδοση αποδείξεων ("Φορολογικά Στοιχεία για αποδείξεις"), οπότε έφυγαν μαζί με το Receipt.
 - Routes `/api/payments`, `/api/receipts`, σελίδα `/dashboard/payments` (και το link "Πληρωμές" στο header του dashboard) — διαγράφηκαν εντελώς.
-- `StudentCard.tsx` (`/admin/students/[id]`): αφαιρέθηκε ολόκληρη η καρτέλα "Πληρωμές" (balance card, καταχώρηση πληρωμής/απόδειξης, ιστορικά) και η ενότητα "Φορολογικά Στοιχεία" από τα στοιχεία μαθητή.
+- `StudentCard.tsx` (`/admin/students/[id]`): αφαιρέθηκε ολόκληρη η καρτέλα "Πληρωμές" (balance card, καταχώρηση πληρωμής/απόδειξης, ιστορικά) από τα στοιχεία μαθητή.
 - `StudentSummary.tsx` (εκτύπωση/PDF/email σύνοψης): αφαιρέθηκε η ενότητα "Πληρωμές"/"Υπόλοιπο" από το print HTML (μηνιαία και συνολική σύνοψη) — παρέμειναν πρόγραμμα/απουσίες/εξετάσεις.
-- `admin/students/page.tsx`: αφαιρέθηκαν τα πεδία ΑΦΜ/ΔΟΥ και το αρχικό «θα οριστεί αυτόματα υπόλοιπο» από τη φόρμα εγγραφής μαθητή.
+- `admin/students/page.tsx`: αφαιρέθηκε το αρχικό «θα οριστεί αυτόματα υπόλοιπο» από τη φόρμα εγγραφής μαθητή.
 - `formatCurrency()` αφαιρέθηκε από το `src/lib/utils.ts` (δεν είχε άλλη χρήση εκτός payments/receipts).
 - Διαγράφηκαν και τα (δοκιμαστικά) uploaded αρχεία αποδείξεων από `public/uploads/receipts/`.
 - **Ρητά ΔΕΝ αγγίχτηκε** το `SubjectEnrollment.costPerHour` (κόστος μαθήματος €/έτος) — είναι εσωτερικό, μόνο για admin, ξεχωριστό μοντέλο/πεδίο από Payment/Receipt/tuitionBalance και δεν ζητήθηκε ρητά η αφαίρεσή του.
-- Migration: `prisma/migrations/20260903085933_remove_payments_receipts/` (χειροκίνητος φάκελος + `migrate diff --from-schema-datasource` + `migrate deploy`, βλ. "Dev tooling gotchas" — το παραγόμενο SQL ελέγχθηκε πριν το deploy, καμία απρόσμενη διαφορά).
+- **`StudentProfile.afm`/`doy`** (ΑΦΜ/ΔΟΥ) αρχικά αφαιρέθηκαν μαζί με τα υπόλοιπα (υπήρχαν με σχόλιο "για αποδείξεις"), αλλά **επανήλθαν αυθημερόν** — ο χρήστης τα θέλει ως γενικά φορολογικά στοιχεία μαθητή, ανεξάρτητα από το Receipt. Section τίτλος στα forms άλλαξε από "Φορολογικά Στοιχεία (για αποδείξεις)" σε απλά "Φορολογικά Στοιχεία".
+- Migration αφαίρεσης: `prisma/migrations/20260903085933_remove_payments_receipts/`. Migration επαναφοράς ΑΦΜ/ΔΟΥ: `prisma/migrations/20260903091134_readd_afm_doy/`. Και τα δύο: χειροκίνητος φάκελος + `migrate diff --from-schema-datasource` + `migrate deploy` (βλ. "Dev tooling gotchas") — το παραγόμενο SQL ελέγχθηκε πριν το κάθε deploy, καμία απρόσμενη διαφορά.
 
 ## Homepage redesign — "Classic Academic" navy/gold (2026-08-27)
 Πλήρης ανασχεδιασμός της δημόσιας αρχικής σελίδας (`/`) και του sticky navbar. Δεν αγγίχτηκε `/dashboard` ούτε `/admin` (πέρα από το session-aware μέρος του navbar, βλ. παρακάτω), εκτός από ένα προϋπάρχον coupling με το `Footer` (βλ. σημείωση παρακάτω).

@@ -65,6 +65,8 @@ type Profile = {
   parentEmail: string | null;
   address: string | null;
   comments: string | null;
+  afm: string | null;
+  doy: string | null;
   user: { name: string; username: string };
   enrollments: Enrollment[];
   grades: any[];
@@ -151,6 +153,8 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
       address: initialProfile.address ?? "",
       schoolYear: initialProfile.schoolYear ?? "",
       comments: initialProfile.comments ?? "",
+      afm: initialProfile.afm ?? "",
+      doy: initialProfile.doy ?? "",
       classYear: initialProfile.classYear,
       direction: initialProfile.direction ?? "",
       username: initialProfile.user.username,
@@ -390,6 +394,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         parentEmail: df.parentEmail || null, address: df.address || null,
         schoolYear: df.schoolYear || null,
         comments: df.comments || null,
+        afm: df.afm || null, doy: df.doy || null,
       }),
     });
     if (!res.ok) {
@@ -630,6 +635,21 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                     <label className="block text-xs text-gray-500 mb-1">Email Γονέα / Κηδεμόνα</label>
                     <Input type="email" value={df.parentEmail} onChange={e => setDf(p => ({ ...p, parentEmail: e.target.value }))}
                       placeholder="parent@email.com" className="h-9 sm:max-w-sm" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">ΑΦΜ</label>
+                        <Input value={df.afm} onChange={e => setDf(p => ({ ...p, afm: e.target.value }))}
+                          placeholder="π.χ. 123456789" className="h-9" />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">ΔΟΥ</label>
+                        <Input value={df.doy} onChange={e => setDf(p => ({ ...p, doy: e.target.value }))}
+                          placeholder="π.χ. Α' Αθηνών" className="h-9" />
+                      </div>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">Σχόλια / Παρατηρήσεις</label>

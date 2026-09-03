@@ -36,6 +36,8 @@ model StudentProfile {
   parentEmail             String?
   address                 String?
   comments                String?
+  afm                     String?
+  doy                     String?
   lastSeenAnnouncementsAt DateTime?
   absences                Absence[]
   examGrades              ExamGrade[]

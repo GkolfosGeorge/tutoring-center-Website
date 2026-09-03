@@ -82,7 +82,7 @@ const EMPTY_FORM = {
   firstName: "", lastName: "", phone: "", email: "",
   fatherName: "", fatherPhone: "", motherName: "", motherPhone: "",
   primaryContact: "FATHER" as "FATHER" | "MOTHER",
-  parentEmail: "", address: "", comments: "",
+  parentEmail: "", address: "", comments: "", afm: "", doy: "",
 };
 
 function MultiGroupSelect({
@@ -246,6 +246,8 @@ export default function StudentsPage() {
         parentEmail: form.parentEmail || null,
         address: form.address || null,
         comments: form.comments || null,
+        afm: form.afm || null,
+        doy: form.doy || null,
       }),
     });
 
@@ -432,6 +434,19 @@ export default function StudentsPage() {
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-1">Email Γονέα / Κηδεμόνα</label>
                               <Input value={form.parentEmail} onChange={e => setForm({ ...form, parentEmail: e.target.value })} placeholder="parent@email.com" className="sm:max-w-sm" />
+                            </div>
+                            <div>
+                              <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία</h4>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">ΑΦΜ</label>
+                                  <Input value={form.afm} onChange={e => setForm({ ...form, afm: e.target.value })} placeholder="π.χ. 123456789" />
+                                </div>
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">ΔΟΥ</label>
+                                  <Input value={form.doy} onChange={e => setForm({ ...form, doy: e.target.value })} placeholder="π.χ. Α' Αθηνών" />
+                                </div>
+                              </div>
                             </div>
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-1">Σχόλια / Παρατηρήσεις</label>
