@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Trash2, ChevronLeft, ChevronRight,
   BookOpen, Clock, Calendar, X, Check, AlertCircle,
-  User, ChevronDown, Save, ClipboardList, FileText,
+  User, ChevronDown, Save, ClipboardList, FileText, GraduationCap, CheckCircle2,
 } from "lucide-react";
 import StudentSummary from "./StudentSummary";
 import Link from "next/link";
@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { getSubjectsForStudent, DAYS_GR, CLASS_YEARS, DIRECTIONS_BY_CLASS, LYCEUM_WITH_DIRECTIONS } from "@/lib/subjects";
+import { getSubjectsForStudent, CLASS_YEARS, DIRECTIONS_BY_CLASS, LYCEUM_WITH_DIRECTIONS } from "@/lib/subjects";
+import { buildScheduleSummaries, formatScheduleDate, DAYS_FULL, type ScheduleClassEvent } from "@/lib/classSchedule";
 
 type WeeklySlot = { id: string; dayOfWeek: number; startTime: string; endTime: string; groupId: string | null; group: { name: string } | null };
 type Enrollment = { id: string; subject: string; costPerHour: number; durationMinutes: number; slots: WeeklySlot[] };
@@ -67,6 +68,12 @@ type Profile = {
   comments: string | null;
   afm: string | null;
   doy: string | null;
+  panhellenicSchool: string | null;
+  panhellenicInstitution: string | null;
+  panhellenicCity: string | null;
+  panhellenicGeneralScore: number | null;
+  panhellenicPoints: number | null;
+  panhellenicGrades: string | null;
   user: { name: string; username: string };
   enrollments: Enrollment[];
   grades: any[];
@@ -117,7 +124,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     return { year: d.getFullYear(), month: d.getMonth() };
   });
 
-  const [activeTab, setActiveTab] = useState<"calendar" | "enrollments" | "exams" | "summary">("calendar");
+  const [activeTab, setActiveTab] = useState<"calendar" | "enrollments" | "exams" | "panhellenic" | "summary">("calendar");
   const [studentExams, setStudentExams] = useState<StudentExam[]>([]);
   const [examsLoading, setExamsLoading] = useState(false);
   const [showAddSubject, setShowAddSubject] = useState(false);
@@ -125,10 +132,11 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
   const [newSpecialtyName, setNewSpecialtyName] = useState("");
   const [newCost, setNewCost] = useState("");
   const [newDuration, setNewDuration] = useState(60);
-  const [showSlotForm, setShowSlotForm] = useState<string | null>(null);
   const [editingCostId, setEditingCostId] = useState<string | null>(null);
   const [costEditValue, setCostEditValue] = useState("");
-  const [slotForm, setSlotForm] = useState({ dayOfWeek: "1", startTime: "16:00", endTime: "18:00" });
+  const [scheduleEvents, setScheduleEvents] = useState<ScheduleClassEvent[]>([]);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const scheduleSummaries = useMemo(() => buildScheduleSummaries(scheduleEvents), [scheduleEvents]);
   const [calLoading, setCalLoading] = useState(false);
   const [groupClassEvents, setGroupClassEvents] = useState<GroupClassEvent[]>([]);
   const [dayModal, setDayModal] = useState<{
@@ -165,6 +173,24 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
   const [schoolYearDisplay, setSchoolYearDisplay] = useState(initialProfile.schoolYear);
   const [detailsSaving, setDetailsSaving] = useState(false);
 
+  const [panForm, setPanForm] = useState({
+    school: initialProfile.panhellenicSchool ?? "",
+    institution: initialProfile.panhellenicInstitution ?? "",
+    city: initialProfile.panhellenicCity ?? "",
+    generalScore: initialProfile.panhellenicGeneralScore != null ? String(initialProfile.panhellenicGeneralScore) : "",
+    points: initialProfile.panhellenicPoints != null ? String(initialProfile.panhellenicPoints) : "",
+  });
+  const [panGrades, setPanGrades] = useState<Record<string, string>>(() => {
+    try {
+      const parsed = initialProfile.panhellenicGrades ? JSON.parse(initialProfile.panhellenicGrades) : [];
+      const map: Record<string, string> = {};
+      if (Array.isArray(parsed)) for (const g of parsed) if (g?.subject) map[g.subject] = String(g.score);
+      return map;
+    } catch { return {}; }
+  });
+  const [panSaving, setPanSaving] = useState(false);
+  const [panSaved, setPanSaved] = useState(false);
+
   const availableSubjects = getSubjectsForStudent(initialProfile.classYear, initialProfile.direction);
   const enrolledSubjects = new Set(enrollments.map(e => e.subject));
   const unenrolledSubjects = availableSubjects.filter(s => !enrolledSubjects.has(s));
@@ -196,6 +222,20 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
 
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
   useEffect(() => { loadGroupClassEvents(); }, [loadGroupClassEvents]);
+  useEffect(() => {
+    if (activeTab !== "enrollments") return;
+    if (studentGroups.length === 0) { setScheduleEvents([]); return; }
+    setScheduleLoading(true);
+    const names = studentGroups.map(sg => sg.group.name).join(",");
+    const from = new Date().toISOString().split("T")[0];
+    const future = new Date();
+    future.setFullYear(future.getFullYear() + 4);
+    const to = future.toISOString().split("T")[0];
+    fetch(`/api/class-events?groups=${encodeURIComponent(names)}&from=${from}&to=${to}`)
+      .then(r => r.json())
+      .then(data => setScheduleEvents(Array.isArray(data) ? data : []))
+      .finally(() => setScheduleLoading(false));
+  }, [activeTab, studentGroups]);
   useEffect(() => {
     if (activeTab !== "exams" && activeTab !== "summary") return;
     setExamsLoading(true);
@@ -355,24 +395,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     setEditingCostId(null);
   }
 
-  async function addSlot(enrollmentId: string) {
-    const res = await fetch(`/api/enrollments/${enrollmentId}/slots`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dayOfWeek: parseInt(slotForm.dayOfWeek), startTime: slotForm.startTime, endTime: slotForm.endTime }),
-    });
-    if (res.ok) {
-      const slot = await res.json();
-      setEnrollments(prev => prev.map(e => e.id === enrollmentId ? { ...e, slots: [...e.slots, slot] } : e));
-      setShowSlotForm(null);
-    }
-  }
-
-  async function deleteSlot(enrollmentId: string, slotId: string) {
-    await fetch(`/api/slots/${slotId}`, { method: "DELETE" });
-    setEnrollments(prev => prev.map(e => e.id === enrollmentId ? { ...e, slots: e.slots.filter(s => s.id !== slotId) } : e));
-  }
-
   async function saveDetails() {
     if (!df.username.trim()) { alert("Το username δεν μπορεί να είναι κενό."); return; }
     if (LYCEUM_WITH_DIRECTIONS.includes(df.classYear) && !df.direction) {
@@ -406,6 +428,30 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     // classYear/direction/username changes affect derived data (available subjects, login)
     // across the whole card — reload to keep everything consistent.
     window.location.reload();
+  }
+
+  async function savePanhellenic() {
+    setPanSaving(true);
+    setPanSaved(false);
+    const grades = availableSubjects
+      .map(subject => ({ subject, score: panGrades[subject] }))
+      .filter(g => g.score !== undefined && g.score !== "")
+      .map(g => ({ subject: g.subject, score: parseFloat(g.score as string) }));
+    const res = await fetch(`/api/students/${initialProfile.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        panhellenicSchool: panForm.school || null,
+        panhellenicInstitution: panForm.institution || null,
+        panhellenicCity: panForm.city || null,
+        panhellenicGeneralScore: panForm.generalScore || null,
+        panhellenicPoints: panForm.points || null,
+        panhellenicGrades: grades,
+      }),
+    });
+    if (!res.ok) alert("Σφάλμα κατά την αποθήκευση");
+    else { setPanSaved(true); setTimeout(() => setPanSaved(false), 2500); }
+    setPanSaving(false);
   }
 
   const daysInMonth = getDaysInMonth(currentMonth.year, currentMonth.month);
@@ -677,6 +723,9 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
           { key: "calendar", label: "Ημερολόγιο & Απουσίες", icon: Calendar },
           { key: "enrollments", label: "Μαθήματα & Ωράριο", icon: BookOpen },
           { key: "exams", label: "Διαγωνίσματα", icon: ClipboardList },
+          ...(initialProfile.classYear === "Γ' Λυκείου"
+            ? [{ key: "panhellenic", label: "Βαθμοί Πανελληνίων", icon: GraduationCap }]
+            : []),
           { key: "summary", label: "Σύνοψη", icon: FileText },
         ].map(tab => (
           <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
@@ -944,58 +993,39 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                     </Button>
                   </div>
 
-                  <div className="space-y-1 mb-3">
-                    {enrollment.slots.length === 0 ? (
-                      <p className="text-xs text-gray-400 italic">Δεν έχει οριστεί ωράριο ακόμα</p>
-                    ) : (
-                      enrollment.slots.map(slot => (
-                        <div key={slot.id} className="flex items-center gap-2 text-sm">
-                          <Clock className="w-3.5 h-3.5 text-gray-400" />
-                          <span className="text-gray-700 font-medium">{DAYS_GR[slot.dayOfWeek]}</span>
-                          <span className="text-gray-500">{slot.startTime} – {slot.endTime}</span>
-                          {slot.group && (
+                  <div className="space-y-1.5">
+                    {scheduleLoading ? (
+                      <p className="text-xs text-gray-400 italic">Φόρτωση προγράμματος...</p>
+                    ) : (() => {
+                      const subjectSchedule = scheduleSummaries.filter(s => s.subject === enrollment.subject);
+                      return subjectSchedule.length === 0 ? (
+                        <p className="text-xs text-gray-400 italic">Δεν έχει οριστεί πρόγραμμα ακόμα για το τμήμα του σε αυτό το μάθημα.</p>
+                      ) : (
+                        subjectSchedule.map(s => (
+                          <div key={s.key} className="flex items-center gap-2 text-sm">
+                            <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                            {s.recurrenceId ? (
+                              <span className="text-gray-700">
+                                Κάθε <span className="font-medium">{DAYS_FULL[s.dayOfWeek]}</span> {s.startTime}–{s.endTime}
+                                <span className="text-gray-400"> · έως {formatScheduleDate(s.lastDate)}</span>
+                              </span>
+                            ) : (
+                              <span className="text-gray-700">
+                                {DAYS_FULL[s.dayOfWeek]} {formatScheduleDate(s.lastDate)} {s.startTime}–{s.endTime}
+                              </span>
+                            )}
                             <span className="text-xs text-purple-600 font-medium bg-purple-50 px-1.5 py-0.5 rounded-full">
-                              {slot.group.name}
+                              {s.groupName}
                             </span>
-                          )}
-                          <button onClick={() => deleteSlot(enrollment.id, slot.id)}
-                            className="ml-auto text-gray-300 hover:text-red-500 transition-colors">
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))
-                    )}
+                          </div>
+                        ))
+                      );
+                    })()}
+                    <p className="text-[11px] text-gray-400 pt-1">
+                      Μόνο για ενημέρωση — η καταχώρηση/τροποποίηση προγράμματος γίνεται από το τμήμα, στην{" "}
+                      <Link href="/admin/calendar" className="text-blue-600 hover:underline">καρτέλα Ημερολόγιο</Link>.
+                    </p>
                   </div>
-
-                  {showSlotForm === enrollment.id ? (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                      className="flex flex-wrap gap-2 items-end bg-gray-50 rounded-xl p-3">
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">Μέρα</label>
-                        <select className="h-8 px-2 rounded-lg border border-gray-300 text-sm"
-                          value={slotForm.dayOfWeek} onChange={e => setSlotForm(f => ({ ...f, dayOfWeek: e.target.value }))}>
-                          {DAYS_GR.map((d, i) => <option key={i} value={i}>{d}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">Από</label>
-                        <Input type="text" placeholder="16:00" value={slotForm.startTime}
-                          onChange={e => setSlotForm(f => ({ ...f, startTime: e.target.value }))} className="h-8 w-28" />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-600 mb-1">Έως</label>
-                        <Input type="text" placeholder="18:00" value={slotForm.endTime}
-                          onChange={e => setSlotForm(f => ({ ...f, endTime: e.target.value }))} className="h-8 w-28" />
-                      </div>
-                      <Button size="sm" onClick={() => addSlot(enrollment.id)}><Check className="w-4 h-4" /></Button>
-                      <Button size="sm" variant="ghost" onClick={() => setShowSlotForm(null)}><X className="w-4 h-4" /></Button>
-                    </motion.div>
-                  ) : (
-                    <button onClick={() => setShowSlotForm(enrollment.id)}
-                      className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium">
-                      <Plus className="w-3.5 h-3.5" /> Προσθήκη Ώρας
-                    </button>
-                  )}
                 </CardContent>
               </Card>
             ))
@@ -1125,6 +1155,98 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
               );
             })()
           )}
+        </div>
+      )}
+
+      {/* ═══════════════ TAB: PANHELLENIC (μόνο Γ' Λυκείου) ═══════════════ */}
+      {activeTab === "panhellenic" && (
+        <div className="space-y-5">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Βαθμολογία Πανελληνίων</CardTitle></CardHeader>
+            <CardContent>
+              {availableSubjects.length === 0 ? (
+                <p className="text-sm text-gray-400">Δεν έχει οριστεί κατεύθυνση για τον μαθητή.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {availableSubjects.map(subject => (
+                    <div key={subject}>
+                      <label className="block text-xs text-gray-500 mb-1">{subject}</label>
+                      <Input type="number" min="0" max="20" step="0.1"
+                        value={panGrades[subject] ?? ""}
+                        onChange={e => setPanGrades(prev => ({ ...prev, [subject]: e.target.value }))}
+                        placeholder="0-20" className="h-9" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Στοιχεία Εισαγωγής</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Όνομα Σχολής (Τμήμα)</label>
+                  <Input value={panForm.school} onChange={e => setPanForm(p => ({ ...p, school: e.target.value }))}
+                    placeholder="π.χ. Ιατρικής" className="h-9" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Εκπαιδευτικό Ίδρυμα</label>
+                  <Input value={panForm.institution} onChange={e => setPanForm(p => ({ ...p, institution: e.target.value }))}
+                    placeholder="π.χ. ΕΚΠΑ" className="h-9" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Πόλη</label>
+                  <Input value={panForm.city} onChange={e => setPanForm(p => ({ ...p, city: e.target.value }))}
+                    placeholder="π.χ. Αθήνα" className="h-9" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Γενικός Βαθμός Πρόσβασης (0-20)</label>
+                  <Input type="number" min="0" max="20" step="0.01" value={panForm.generalScore}
+                    onChange={e => setPanForm(p => ({ ...p, generalScore: e.target.value }))}
+                    placeholder="π.χ. 18.5" className="h-9" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Μόρια Εισαγωγής</label>
+                  <Input type="number" min="0" step="1" value={panForm.points}
+                    onChange={e => setPanForm(p => ({ ...p, points: e.target.value }))}
+                    placeholder="π.χ. 18450" className="h-9" />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 pt-1">
+                <Button size="sm" onClick={savePanhellenic} disabled={panSaving} className="gap-1.5">
+                  <Save className="w-3.5 h-3.5" />
+                  {panSaving ? "Αποθήκευση..." : "Αποθήκευση"}
+                </Button>
+                {panSaved && (
+                  <span className="flex items-center gap-1 text-xs text-green-600 font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Αποθηκεύτηκε
+                  </span>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-yellow-200">
+            <CardContent className="pt-5 flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <p className="text-sm font-medium text-gray-900">Προσθήκη στους Επιτυχόντες</p>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Ανοίγει προσυμπληρωμένη τη φόρμα επιτυχόντων — ελέγξτε/συμπληρώστε πριν την οριστικοποίηση.
+                  {(!initialProfile.firstName || !initialProfile.lastName) && (
+                    <> Συμπληρώστε πρώτα Όνομα/Επώνυμο στα Στοιχεία Μαθητή για αυτόματη συμπλήρωση ονόματος.</>
+                  )}
+                </p>
+              </div>
+              <Link href={`/admin/success-stories?studentId=${initialProfile.id}`}>
+                <Button size="sm" variant="outline" className="gap-1.5 shrink-0">
+                  <GraduationCap className="w-3.5 h-3.5" /> Προσθήκη στους Επιτυχόντες
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
         </div>
       )}
 

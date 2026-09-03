@@ -40,6 +40,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     schoolYear, firstName, lastName, phone, email,
     fatherName, fatherPhone, motherName, motherPhone, primaryContact,
     parentEmail, address, comments, afm, doy,
+    panhellenicSchool, panhellenicInstitution, panhellenicCity,
+    panhellenicGeneralScore, panhellenicPoints, panhellenicGrades,
   } = await req.json();
 
   const profile = await prisma.studentProfile.findUnique({ where: { id }, include: { user: true } });
@@ -61,7 +63,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   await prisma.studentProfile.update({
     where: { id },
     data: {
-      classYear, direction: direction || null,
+      classYear,
+      direction: direction !== undefined ? (direction || null) : undefined,
       schoolYear: schoolYear !== undefined ? (schoolYear || null) : undefined,
       firstName: firstName !== undefined ? (firstName || null) : undefined,
       lastName: lastName !== undefined ? (lastName || null) : undefined,
@@ -77,6 +80,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       comments: comments !== undefined ? (comments || null) : undefined,
       afm: afm !== undefined ? (afm || null) : undefined,
       doy: doy !== undefined ? (doy || null) : undefined,
+      panhellenicSchool: panhellenicSchool !== undefined ? (panhellenicSchool || null) : undefined,
+      panhellenicInstitution: panhellenicInstitution !== undefined ? (panhellenicInstitution || null) : undefined,
+      panhellenicCity: panhellenicCity !== undefined ? (panhellenicCity || null) : undefined,
+      panhellenicGeneralScore: panhellenicGeneralScore !== undefined
+        ? (panhellenicGeneralScore === "" || panhellenicGeneralScore === null ? null : parseFloat(panhellenicGeneralScore))
+        : undefined,
+      panhellenicPoints: panhellenicPoints !== undefined
+        ? (panhellenicPoints === "" || panhellenicPoints === null ? null : parseFloat(panhellenicPoints))
+        : undefined,
+      panhellenicGrades: panhellenicGrades !== undefined
+        ? (Array.isArray(panhellenicGrades) && panhellenicGrades.length > 0 ? JSON.stringify(panhellenicGrades) : null)
+        : undefined,
     },
   });
 

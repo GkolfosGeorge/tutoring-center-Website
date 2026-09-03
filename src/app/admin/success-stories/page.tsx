@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, Trophy, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +23,7 @@ type Story = {
   directionTrack: string | null;
   university: string;
   department: string | null;
+  city: string | null;
   grades: string | null;
   generalScore: number | null;
   admissionPoints: number | null;
@@ -32,6 +34,19 @@ type StudentOption = {
   firstName: string | null;
   lastName: string | null;
   user: { name: string };
+};
+
+type PanhellenicProfile = {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  direction: string | null;
+  panhellenicSchool: string | null;
+  panhellenicInstitution: string | null;
+  panhellenicCity: string | null;
+  panhellenicGeneralScore: number | null;
+  panhellenicPoints: number | null;
+  panhellenicGrades: string | null;
 };
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -50,7 +65,7 @@ const EMPTY_FORM = {
   firstName: "", lastName: "",
   academicYear: new Date().getFullYear().toString(),
   direction: DIRECTIONS[0], directionTrack: "",
-  university: "", department: "",
+  university: "", department: "", city: "",
   generalScore: "", admissionPoints: "",
 };
 
@@ -70,7 +85,10 @@ function parseGrades(json: string | null): GradeRow[] {
 
 // ── Page ───────────────────────────────────────────────────────────────────
 
-export default function AdminSuccessPage() {
+function AdminSuccessPageInner() {
+  const searchParams = useSearchParams();
+  const prefillStudentId = searchParams.get("studentId");
+
   const [stories, setStories] = useState<Story[]>([]);
   const [students, setStudents] = useState<StudentOption[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -92,6 +110,32 @@ export default function AdminSuccessPage() {
   }
 
   useEffect(() => { load(); loadStudents(); }, []);
+
+  // Πρόσθηκη στους Επιτυχόντες από την καρτέλα μαθητή (/admin/students/[id]) —
+  // προσυμπληρώνει τη φόρμα από τα panhellenic* πεδία του μαθητή, χωρίς να
+  // δημιουργεί τίποτα αυτόματα (ο χρήστης επιβεβαιώνει/διορθώνει και υποβάλλει).
+  useEffect(() => {
+    if (!prefillStudentId) return;
+    fetch(`/api/students/${prefillStudentId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then((p: PanhellenicProfile | null) => {
+        if (!p) return;
+        const grades = parseGrades(p.panhellenicGrades);
+        setForm(f => ({
+          ...f,
+          firstName: p.firstName ?? f.firstName,
+          lastName: p.lastName ?? f.lastName,
+          direction: p.direction && DIRECTIONS.includes(p.direction) ? p.direction : f.direction,
+          university: p.panhellenicInstitution ?? f.university,
+          department: p.panhellenicSchool ?? f.department,
+          city: p.panhellenicCity ?? f.city,
+          generalScore: p.panhellenicGeneralScore != null ? String(p.panhellenicGeneralScore) : f.generalScore,
+          admissionPoints: p.panhellenicPoints != null ? String(p.panhellenicPoints) : f.admissionPoints,
+        }));
+        if (grades.length > 0) setGradeRows(grades);
+        setShowForm(true);
+      });
+  }, [prefillStudentId]);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -154,6 +198,7 @@ export default function AdminSuccessPage() {
         directionTrack: form.direction === "Θετική" ? (form.directionTrack || null) : null,
         university: form.university,
         department: form.department || null,
+        city: form.city || null,
         grades: cleanGrades,
         generalScore: form.generalScore || null,
         admissionPoints: form.admissionPoints || null,
@@ -267,8 +312,8 @@ export default function AdminSuccessPage() {
                     )}
                   </div>
 
-                  {/* Ίδρυμα / Τμήμα */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Ίδρυμα / Τμήμα / Πόλη */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Ίδρυμα Εισαγωγής *</label>
                       <Combobox value={form.university} onChange={v => setForm({ ...form, university: v })}
@@ -278,6 +323,10 @@ export default function AdminSuccessPage() {
                       <label className="block text-sm font-medium text-gray-700 mb-1">Τμήμα Εισαγωγής</label>
                       <Combobox value={form.department} onChange={v => setForm({ ...form, department: v })}
                         options={GREEK_DEPARTMENTS} placeholder="π.χ. Ιατρικής" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Πόλη</label>
+                      <Input value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} placeholder="π.χ. Αθήνα" />
                     </div>
                   </div>
 
@@ -360,7 +409,7 @@ export default function AdminSuccessPage() {
                         <div className="min-w-0">
                           <p className="font-medium text-gray-900">{s.lastName} {s.firstName}</p>
                           <p className="text-sm text-blue-600">
-                            {s.university}{s.department && ` · ${s.department}`}
+                            {s.university}{s.department && ` · ${s.department}`}{s.city && ` · ${s.city}`}
                           </p>
                           <p className="text-xs text-gray-400 mt-0.5">
                             {s.direction}{s.directionTrack && ` (${s.directionTrack})`}
@@ -399,5 +448,13 @@ export default function AdminSuccessPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminSuccessPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminSuccessPageInner />
+    </Suspense>
   );
 }

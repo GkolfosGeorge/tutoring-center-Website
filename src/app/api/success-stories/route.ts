@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
 
   const {
     firstName, lastName, academicYear, direction, directionTrack,
-    university, department, grades, generalScore, admissionPoints,
+    university, department, city, grades, generalScore, admissionPoints,
   } = await req.json();
 
   if (!firstName?.trim() || !lastName?.trim() || !academicYear || !direction || !university?.trim()) {
@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
       directionTrack: direction === "Θετική" ? (directionTrack || null) : null,
       university: university.trim(),
       department: department?.trim() || null,
+      city: city?.trim() || null,
       grades: Array.isArray(grades) && grades.length > 0 ? JSON.stringify(grades) : null,
       generalScore: generalScore !== undefined && generalScore !== "" && generalScore !== null
         ? parseFloat(generalScore) : null,

@@ -38,6 +38,14 @@ model StudentProfile {
   comments                String?
   afm                     String?
   doy                     String?
+  // Βαθμοί Πανελληνίων (Γ' Λυκείου) — καταχωρούνται στο τέλος της χρονιάς ώστε να
+  // μπορούν να περάσουν στο SuccessStory χωρίς νέα πληκτρολόγηση, βλ. CLAUDE.md.
+  panhellenicSchool       String? // Τμήμα/Σχολή εισαγωγής
+  panhellenicInstitution  String? // Εκπαιδευτικό Ίδρυμα εισαγωγής
+  panhellenicCity         String?
+  panhellenicGeneralScore Float? // Γενικός Βαθμός Πρόσβασης (0-20)
+  panhellenicPoints       Float? // Μόρια Εισαγωγής
+  panhellenicGrades       String? // JSON: [{"subject":"Μαθηματικά","score":18.5}, ...]
   lastSeenAnnouncementsAt DateTime?
   absences                Absence[]
   examGrades              ExamGrade[]
@@ -140,6 +148,7 @@ model SuccessStory {
   directionTrack  String? // "Μαθηματικά" | "Βιολογία" — only when direction = "Θετική"
   university      String // Ίδρυμα εισαγωγής
   department      String? // Τμήμα εισαγωγής
+  city            String? // Πόλη ιδρύματος
   grades          String? // JSON: [{"subject":"Μαθηματικά","score":18.5}, ...]
   generalScore    Float? // Γενικός Βαθμός Πρόσβασης (0-20)
   admissionPoints Float? // Μόρια Εισαγωγής
