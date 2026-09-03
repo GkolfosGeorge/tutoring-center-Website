@@ -215,9 +215,10 @@ function generatePrintHTML(opts: {
   }
 
   // ── Header ─────────────────────────────────────────────────────────────────
+  const logoOrigin = typeof window !== "undefined" ? window.location.origin : "";
   const header = `<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #1e40af;padding-bottom:8px;margin-bottom:10px;">
-    <div><div style="font-size:14pt;font-weight:700;color:#1e40af;">Apex Academy</div>
-    <div style="font-size:7.5pt;color:#6b7280;margin-top:2px;">${mode==="monthly" ? `Μηνιαία Σύνοψη — ${MONTH_NAMES[selMonth.month]} ${selMonth.year}` : `Συνολικός Απολογισμός${profile.schoolYear?` — ${profile.schoolYear}`:""}`}</div></div>
+    <div><img src="${logoOrigin}/logo-x.jpg" alt="Φροντιστήριο Χριστακόγλου" style="height:26px;width:auto;">
+    <div style="font-size:7.5pt;color:#6b7280;margin-top:4px;">${mode==="monthly" ? `Μηνιαία Σύνοψη — ${MONTH_NAMES[selMonth.month]} ${selMonth.year}` : `Συνολικός Απολογισμός${profile.schoolYear?` — ${profile.schoolYear}`:""}`}</div></div>
     <div style="text-align:right;font-size:7.5pt;color:#374151;">
       <div style="font-size:10.5pt;font-weight:700;color:#111827;">${profile.user.name}</div>
       <div>${profile.classYear}${profile.direction?` · ${profile.direction}`:""}</div>

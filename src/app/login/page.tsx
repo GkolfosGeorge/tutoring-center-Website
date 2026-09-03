@@ -4,7 +4,8 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { GraduationCap, Eye, EyeOff, LogIn } from "lucide-react";
+import Image from "next/image";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -54,10 +55,14 @@ export default function LoginPage() {
         className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8"
       >
         <div className="text-center mb-8">
-          <div className="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <GraduationCap className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Apex Academy</h1>
+          <Image
+            src="/logo-x.jpg"
+            alt="Φροντιστήριο Χριστακόγλου"
+            width={400}
+            height={40}
+            className="h-18 w-auto mx-auto mb-4"
+            priority
+          />
           <p className="text-gray-500 text-sm mt-1">Συνδεθείτε στον λογαριασμό σας</p>
         </div>
 

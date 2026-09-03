@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import nodemailer from "nodemailer";
+import { SITE_NAME } from "@/lib/siteConfig";
 
 async function checkStaff() {
   const session = await auth();
@@ -40,11 +41,11 @@ export async function POST(req: NextRequest) {
 
   const fullHtml = htmlContent.replace(
     "<body>",
-    `<body><div style="font-family:Arial,sans-serif;font-size:9pt;color:#374151;margin-bottom:20px;padding:12px 16px;background:#f0f9ff;border-left:4px solid #1e40af;border-radius:4px;">${greeting}<br><br>Σας αποστέλλουμε την ενημέρωση για τον/την <strong>${studentName}</strong>.<br><br>Με εκτίμηση,<br>Apex Academy</div>`
+    `<body><div style="font-family:Arial,sans-serif;font-size:9pt;color:#374151;margin-bottom:20px;padding:12px 16px;background:#f0f9ff;border-left:4px solid #1e40af;border-radius:4px;">${greeting}<br><br>Σας αποστέλλουμε την ενημέρωση για τον/την <strong>${studentName}</strong>.<br><br>Με εκτίμηση,<br>${SITE_NAME}</div>`
   );
 
   await transporter.sendMail({
-    from: `"Apex Academy" <${process.env.SMTP_FROM ?? user}>`,
+    from: `"${SITE_NAME}" <${process.env.SMTP_FROM ?? user}>`,
     to: parentEmail,
     subject: emailSubject,
     html: fullHtml,

@@ -3,6 +3,7 @@ import { Inter, Alegreya } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/layout/Providers";
 import SiteChrome from "@/components/layout/SiteChrome";
+import { SITE_NAME } from "@/lib/siteConfig";
 
 const inter = Inter({ subsets: ["latin", "greek"] });
 // Alegreya is one of the few classic-serif Google Fonts with a Greek subset —
@@ -13,7 +14,7 @@ const displayFont = Alegreya({
 });
 
 export const metadata: Metadata = {
-  title: "Apex Academy | Φροντιστήριο",
+  title: SITE_NAME,
   description: "Επένδυση στη γνώση, επιτυχία στο μέλλον.",
 };
 

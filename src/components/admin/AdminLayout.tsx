@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  LayoutDashboard, Users, FolderOpen,
-  FileText, Trophy, LogOut, Menu, GraduationCap, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone, BarChart3, UserSquare2
+  Users, FolderOpen,
+  FileText, Trophy, LogOut, Menu, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone, BarChart3, UserSquare2
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Footer from "@/components/layout/Footer";
@@ -47,20 +48,15 @@ export default function AdminLayout({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-2 px-6 h-16 border-b border-gray-700">
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-            <GraduationCap className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <span className="font-bold text-white text-sm block">Apex Academy</span>
-            <span className="text-gray-400 text-xs">Admin Panel</span>
-          </div>
-        </div>
-
-        <div className="px-4 py-3 border-b border-gray-700">
-          <p className="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Σύνδεση</p>
-          <p className="font-medium text-white text-sm truncate">{userName}</p>
-          <span className="text-xs text-blue-400">{role}</span>
+        <div className="flex items-center px-6 h-16 border-b border-gray-700 bg-white">
+          <Image
+            src="/logo-x.jpg"
+            alt="Φροντιστήριο Χριστακόγλου"
+            width={400}
+            height={40}
+            className="h-15 w-auto"
+            priority
+          />
         </div>
 
         <nav className="px-3 py-4 space-y-0.5">
