@@ -7,8 +7,17 @@ const cards = [
     title: "Διεύθυνση",
     content: (
       <>
-        <p>{CONTACT.address}</p>
-        <p>τηλ. {CONTACT.phone}</p>
+        {CONTACT.addressLines.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+        <a
+          href={CONTACT.mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block mt-2 text-sm underline text-gold-400 hover:text-gold-300"
+        >
+          Δείτε στον χάρτη
+        </a>
       </>
     ),
   },
@@ -18,8 +27,8 @@ const cards = [
     // TODO: mock ωράριο — θα το επεξεργαστεί ο χρήστης
     content: (
       <>
-        <p>Δευτέρα - Παρασκευή: 15:00 - 21:00</p>
-        <p>Σάββατο: 09:00 - 13:00</p>
+        <p>Δευτέρα - Παρασκευή: 14:30 - 22:00</p>
+        <p>Σάββατο: 09:00 - 15:00</p>
       </>
     ),
   },
@@ -27,15 +36,22 @@ const cards = [
     icon: Icons.googleBusiness,
     title: "Βρείτε μας",
     content: (
-      <div className="flex items-center gap-4 mt-1">
-        <a href={SOCIAL_LINKS.facebook} aria-label="Facebook" className="text-white/70 hover:text-gold-400 transition-colors">
-          <Icons.facebook className="w-5 h-5" strokeWidth={STROKE_WIDTH} />
+      <div className="space-y-1.5 mt-1">
+        <a href={`tel:${CONTACT.phone}`} className="flex items-center gap-2 hover:text-gold-400 transition-colors">
+          <Icons.phone className="w-4 h-4 shrink-0" strokeWidth={STROKE_WIDTH} />
+          {CONTACT.phoneDisplay}
         </a>
-        <a href="#" aria-label="Email" className="text-white/70 hover:text-gold-400 transition-colors">
-          <Icons.email className="w-5 h-5" strokeWidth={STROKE_WIDTH} />
+        <a href={`tel:${CONTACT.mobile}`} className="flex items-center gap-2 hover:text-gold-400 transition-colors">
+          <Icons.mobile className="w-4 h-4 shrink-0" strokeWidth={STROKE_WIDTH} />
+          {CONTACT.mobileDisplay}
         </a>
-        <a href={SOCIAL_LINKS.googleBusiness} aria-label="Google Business" className="text-white/70 hover:text-gold-400 transition-colors">
-          <Icons.googleBusiness className="w-5 h-5" strokeWidth={STROKE_WIDTH} />
+        <a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-gold-400 transition-colors">
+          <Icons.email className="w-4 h-4 shrink-0" strokeWidth={STROKE_WIDTH} />
+          {CONTACT.email}
+        </a>
+        <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-gold-400 transition-colors">
+          <Icons.facebook className="w-4 h-4 shrink-0" strokeWidth={STROKE_WIDTH} />
+          Facebook
         </a>
       </div>
     ),
@@ -60,11 +76,15 @@ export default function Footer() {
       </div>
       <div className="border-t border-white/10 py-4 px-4 text-center text-xs text-white/50">
         © {new Date().getFullYear()} {SITE_NAME}. Σχεδιασμός &amp; ανάπτυξη από{" "}
-        {/* TODO: πραγματικό GitHub profile link */}
-        <a href={SOCIAL_LINKS.githubProfile} className="text-white/70 hover:text-gold-400 transition-colors underline underline-offset-2">
-          GitHub
-        </a>{" "}
-        με τη βοήθεια του Claude.
+        <a
+          href={SOCIAL_LINKS.githubProfile}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-white/70 hover:text-gold-400 transition-colors underline underline-offset-2"
+        >
+          GkolfosGeorge
+          <Icons.github className="w-3.5 h-3.5" />
+        </a>
       </div>
     </footer>
   );
