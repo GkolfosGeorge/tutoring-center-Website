@@ -13,13 +13,6 @@ export function formatDate(date: Date | string) {
   });
 }
 
-export function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("el-GR", {
-    style: "currency",
-    currency: "EUR",
-  }).format(amount);
-}
-
 export function slugify(text: string) {
   return text
     .toLowerCase()

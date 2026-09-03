@@ -36,10 +36,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   const {
-    name, username, password, classYear, direction, tuitionBalance,
+    name, username, password, classYear, direction,
     schoolYear, firstName, lastName, phone, email,
     fatherName, fatherPhone, motherName, motherPhone, primaryContact,
-    parentEmail, address, comments, afm, doy,
+    parentEmail, address, comments,
   } = await req.json();
 
   const profile = await prisma.studentProfile.findUnique({ where: { id }, include: { user: true } });
@@ -62,7 +62,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     where: { id },
     data: {
       classYear, direction: direction || null,
-      tuitionBalance: tuitionBalance !== undefined ? parseFloat(tuitionBalance) : undefined,
       schoolYear: schoolYear !== undefined ? (schoolYear || null) : undefined,
       firstName: firstName !== undefined ? (firstName || null) : undefined,
       lastName: lastName !== undefined ? (lastName || null) : undefined,
@@ -76,8 +75,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       parentEmail: parentEmail !== undefined ? (parentEmail || null) : undefined,
       address: address !== undefined ? (address || null) : undefined,
       comments: comments !== undefined ? (comments || null) : undefined,
-      afm: afm !== undefined ? (afm || null) : undefined,
-      doy: doy !== undefined ? (doy || null) : undefined,
     },
   });
 

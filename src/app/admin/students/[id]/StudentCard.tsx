@@ -5,8 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Trash2, ChevronLeft, ChevronRight,
   BookOpen, Clock, Calendar, X, Check, AlertCircle,
-  CreditCard, User, ChevronDown, Save, Banknote, ClipboardList, FileText,
-  Receipt, Upload, Download, CheckCircle2,
+  User, ChevronDown, Save, ClipboardList, FileText,
 } from "lucide-react";
 import StudentSummary from "./StudentSummary";
 import Link from "next/link";
@@ -14,15 +13,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency } from "@/lib/utils";
 import { getSubjectsForStudent, DAYS_GR, CLASS_YEARS, DIRECTIONS_BY_CLASS, LYCEUM_WITH_DIRECTIONS } from "@/lib/subjects";
 
 type WeeklySlot = { id: string; dayOfWeek: number; startTime: string; endTime: string; groupId: string | null; group: { name: string } | null };
 type Enrollment = { id: string; subject: string; costPerHour: number; durationMinutes: number; slots: WeeklySlot[] };
 type SessionStatus = { id: string; enrollmentId: string; date: string; held: boolean };
 type Absence = { id: string; subject: string; date: string; justified: boolean };
-type Payment = { id: string; amount: number; date: string; description: string; paymentMethod: string | null };
-type ReceiptRow = { id: string; amount: number; date: string; fileName: string; filePath: string; fileSize: number; uploadedAt: string };
 type GroupClassEvent = {
   id: string; groupName: string; subject: string;
   date: string; startTime: string; endTime: string; classroom: string | null;
@@ -56,7 +52,6 @@ type Profile = {
   id: string;
   classYear: string;
   direction: string | null;
-  tuitionBalance: number;
   schoolYear: string | null;
   firstName: string | null;
   lastName: string | null;
@@ -70,8 +65,6 @@ type Profile = {
   parentEmail: string | null;
   address: string | null;
   comments: string | null;
-  afm: string | null;
-  doy: string | null;
   user: { name: string; username: string };
   enrollments: Enrollment[];
   grades: any[];
@@ -97,8 +90,6 @@ const MONTH_NAMES = [
   "Ιούλιος", "Αύγουστος", "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος",
 ];
 
-const PAYMENT_METHODS = ["Μετρητά", "Κάρτα", "Κατάθεση"];
-
 function toUTCDateKey(date: Date | string) {
   const d = typeof date === "string" ? new Date(date) : date;
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
@@ -110,7 +101,6 @@ function localDateToUTC(date: Date): string {
 }
 
 export default function StudentCard({ profile: initialProfile }: { profile: Profile }) {
-  const [balance, setBalance] = useState(initialProfile.tuitionBalance);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(initialProfile.enrollments);
   const [studentGroups, setStudentGroups] = useState<StudentGroup[]>(initialProfile.groups);
   const [allGroups, setAllGroups] = useState<{ id: string; name: string }[]>([]);
@@ -120,19 +110,12 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
   const [pendingSubjects, setPendingSubjects] = useState<string[]>([]);
   const [sessions, setSessions] = useState<SessionStatus[]>([]);
   const [absences, setAbsences] = useState<Absence[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
-  const [receiptForm, setReceiptForm] = useState({
-    amount: "", date: new Date().toISOString().split("T")[0], file: null as File | null,
-  });
-  const [receiptUploading, setReceiptUploading] = useState(false);
-  const receiptFileInputRef = useRef<HTMLInputElement>(null);
   const [currentMonth, setCurrentMonth] = useState(() => {
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
   });
 
-  const [activeTab, setActiveTab] = useState<"calendar" | "enrollments" | "payments" | "exams" | "summary">("calendar");
+  const [activeTab, setActiveTab] = useState<"calendar" | "enrollments" | "exams" | "summary">("calendar");
   const [studentExams, setStudentExams] = useState<StudentExam[]>([]);
   const [examsLoading, setExamsLoading] = useState(false);
   const [showAddSubject, setShowAddSubject] = useState(false);
@@ -168,8 +151,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
       address: initialProfile.address ?? "",
       schoolYear: initialProfile.schoolYear ?? "",
       comments: initialProfile.comments ?? "",
-      afm: initialProfile.afm ?? "",
-      doy: initialProfile.doy ?? "",
       classYear: initialProfile.classYear,
       direction: initialProfile.direction ?? "",
       username: initialProfile.user.username,
@@ -179,13 +160,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
   const [df, setDf] = useState(buildDf());
   const [schoolYearDisplay, setSchoolYearDisplay] = useState(initialProfile.schoolYear);
   const [detailsSaving, setDetailsSaving] = useState(false);
-
-  const [payForm, setPayForm] = useState({
-    amount: "", method: "Μετρητά",
-    date: new Date().toISOString().split("T")[0],
-    description: "",
-  });
-  const [payLoading, setPayLoading] = useState(false);
 
   const availableSubjects = getSubjectsForStudent(initialProfile.classYear, initialProfile.direction);
   const enrolledSubjects = new Set(enrollments.map(e => e.subject));
@@ -216,19 +190,8 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     }
   }, [monthStr, studentGroups, enrollments]);
 
-  const loadPayments = useCallback(async () => {
-    const res = await fetch(`/api/payments?studentId=${initialProfile.id}`);
-    if (res.ok) setPayments(await res.json());
-  }, [initialProfile.id]);
-
-  const loadReceipts = useCallback(async () => {
-    const res = await fetch(`/api/receipts?studentId=${initialProfile.id}`);
-    if (res.ok) setReceipts(await res.json());
-  }, [initialProfile.id]);
-
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
   useEffect(() => { loadGroupClassEvents(); }, [loadGroupClassEvents]);
-  useEffect(() => { if (activeTab === "payments") { loadPayments(); loadReceipts(); } }, [activeTab, loadPayments, loadReceipts]);
   useEffect(() => {
     if (activeTab !== "exams" && activeTab !== "summary") return;
     setExamsLoading(true);
@@ -406,62 +369,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     setEnrollments(prev => prev.map(e => e.id === enrollmentId ? { ...e, slots: e.slots.filter(s => s.id !== slotId) } : e));
   }
 
-  async function addPayment(e: React.FormEvent) {
-    e.preventDefault();
-    if (!payForm.amount) return;
-    setPayLoading(true);
-    const res = await fetch("/api/payments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        studentId: initialProfile.id,
-        amount: parseFloat(payForm.amount),
-        date: payForm.date,
-        description: payForm.description || "Πληρωμή",
-        paymentMethod: payForm.method,
-      }),
-    });
-    if (res.ok) {
-      setBalance(prev => prev - parseFloat(payForm.amount));
-      setPayForm({ amount: "", method: "Μετρητά", date: new Date().toISOString().split("T")[0], description: "" });
-      await loadPayments();
-    }
-    setPayLoading(false);
-  }
-
-  async function deletePayment(id: string, amount: number) {
-    if (!confirm("Διαγραφή πληρωμής;")) return;
-    await fetch(`/api/payments?id=${id}`, { method: "DELETE" });
-    setBalance(prev => prev + amount);
-    setPayments(prev => prev.filter(p => p.id !== id));
-  }
-
-  async function addReceipt(e: React.FormEvent) {
-    e.preventDefault();
-    if (!receiptForm.amount || !receiptForm.file) return;
-    setReceiptUploading(true);
-    const fd = new FormData();
-    fd.append("studentId", initialProfile.id);
-    fd.append("amount", receiptForm.amount);
-    fd.append("date", receiptForm.date);
-    fd.append("file", receiptForm.file);
-    const res = await fetch("/api/receipts", { method: "POST", body: fd });
-    if (res.ok) {
-      setReceiptForm({ amount: "", date: new Date().toISOString().split("T")[0], file: null });
-      if (receiptFileInputRef.current) receiptFileInputRef.current.value = "";
-      await loadReceipts();
-    } else {
-      alert("Σφάλμα κατά την αποστολή της απόδειξης");
-    }
-    setReceiptUploading(false);
-  }
-
-  async function deleteReceipt(id: string) {
-    if (!confirm("Διαγραφή απόδειξης;")) return;
-    await fetch(`/api/receipts?id=${id}`, { method: "DELETE" });
-    setReceipts(prev => prev.filter(r => r.id !== id));
-  }
-
   async function saveDetails() {
     if (!df.username.trim()) { alert("Το username δεν μπορεί να είναι κενό."); return; }
     if (LYCEUM_WITH_DIRECTIONS.includes(df.classYear) && !df.direction) {
@@ -483,7 +390,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         parentEmail: df.parentEmail || null, address: df.address || null,
         schoolYear: df.schoolYear || null,
         comments: df.comments || null,
-        afm: df.afm || null, doy: df.doy || null,
       }),
     });
     if (!res.ok) {
@@ -726,21 +632,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                       placeholder="parent@email.com" className="h-9 sm:max-w-sm" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία (για αποδείξεις)</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs text-gray-500 mb-1">ΑΦΜ</label>
-                        <Input value={df.afm} onChange={e => setDf(p => ({ ...p, afm: e.target.value }))}
-                          placeholder="π.χ. 123456789" className="h-9" />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-500 mb-1">ΔΟΥ</label>
-                        <Input value={df.doy} onChange={e => setDf(p => ({ ...p, doy: e.target.value }))}
-                          placeholder="π.χ. Α' Αθηνών" className="h-9" />
-                      </div>
-                    </div>
-                  </div>
-                  <div>
                     <label className="block text-xs text-gray-500 mb-1">Σχόλια / Παρατηρήσεις</label>
                     <textarea value={df.comments} onChange={e => setDf(p => ({ ...p, comments: e.target.value }))}
                       rows={3} placeholder="Ελεύθερη καταγραφή σχολίων..."
@@ -765,7 +656,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         {[
           { key: "calendar", label: "Ημερολόγιο & Απουσίες", icon: Calendar },
           { key: "enrollments", label: "Μαθήματα & Ωράριο", icon: BookOpen },
-          { key: "payments", label: "Πληρωμές", icon: CreditCard },
           { key: "exams", label: "Διαγωνίσματα", icon: ClipboardList },
           { key: "summary", label: "Σύνοψη", icon: FileText },
         ].map(tab => (
@@ -1093,158 +983,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         </div>
       )}
 
-      {/* ═══════════════ TAB: PAYMENTS ═══════════════ */}
-      {activeTab === "payments" && (
-        <div className="space-y-5">
-          {/* Balance card */}
-          <div className={`rounded-2xl p-5 flex items-center justify-between ${
-            balance > 0 ? "bg-red-50 border border-red-200" : "bg-green-50 border border-green-200"
-          }`}>
-            <div>
-              <p className="text-sm font-medium text-gray-500">Υπόλοιπο</p>
-              <p className={`text-3xl font-bold mt-0.5 ${balance > 0 ? "text-red-600" : "text-green-600"}`}>
-                {formatCurrency(balance)}
-              </p>
-            </div>
-            <Banknote className={`w-10 h-10 ${balance > 0 ? "text-red-300" : "text-green-300"}`} />
-          </div>
-
-          {/* Add payment */}
-          <Card className="border-blue-100">
-            <CardHeader><CardTitle className="text-base">Καταχώρηση Πληρωμής</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={addPayment} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Ποσό (€) *</label>
-                    <Input type="number" value={payForm.amount} onChange={e => setPayForm(p => ({ ...p, amount: e.target.value }))}
-                      placeholder="0.00" min="0.01" step="0.01" required className="h-9" />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Τρόπος Πληρωμής</label>
-                    <select value={payForm.method} onChange={e => setPayForm(p => ({ ...p, method: e.target.value }))}
-                      className="w-full h-9 px-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Ημερομηνία</label>
-                    <Input type="date" value={payForm.date} onChange={e => setPayForm(p => ({ ...p, date: e.target.value }))}
-                      required className="h-9" />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Περιγραφή</label>
-                    <Input value={payForm.description} onChange={e => setPayForm(p => ({ ...p, description: e.target.value }))}
-                      placeholder="π.χ. Α' δόση" className="h-9" />
-                  </div>
-                </div>
-                <Button type="submit" disabled={payLoading || !payForm.amount} size="sm">
-                  {payLoading ? "Αποθήκευση..." : "Καταχώρηση"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          {/* Add receipt */}
-          <Card className="border-orange-100">
-            <CardHeader><CardTitle className="text-base">Καταχώρηση Απόδειξης</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={addReceipt} className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Ποσό Απόδειξης (€) *</label>
-                    <Input type="number" value={receiptForm.amount} onChange={e => setReceiptForm(p => ({ ...p, amount: e.target.value }))}
-                      placeholder="0.00" min="0.01" step="0.01" required className="h-9" />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Ημερομηνία Έκδοσης</label>
-                    <Input type="date" value={receiptForm.date} onChange={e => setReceiptForm(p => ({ ...p, date: e.target.value }))}
-                      required className="h-9" />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs text-gray-500 mb-1">Αρχείο Απόδειξης *</label>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" ref={receiptFileInputRef}
-                      onChange={e => setReceiptForm(p => ({ ...p, file: e.target.files?.[0] ?? null }))}
-                      className="block w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" />
-                  </div>
-                </div>
-                <Button type="submit" disabled={receiptUploading || !receiptForm.amount || !receiptForm.file} size="sm" className="gap-1.5">
-                  <Upload className="w-3.5 h-3.5" />
-                  {receiptUploading ? "Ανέβασμα..." : "Καταχώρηση Απόδειξης"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          {/* Receipt history */}
-          <Card>
-            <CardHeader><CardTitle className="text-base">Ιστορικό Αποδείξεων</CardTitle></CardHeader>
-            <CardContent>
-              {receipts.length === 0 ? (
-                <p className="text-center py-8 text-gray-400 text-sm">Δεν υπάρχουν καταχωρημένες αποδείξεις.</p>
-              ) : (
-                <div className="space-y-1">
-                  {receipts.map(r => (
-                    <div key={r.id} className="flex items-center gap-3 py-3 border-b border-gray-100 last:border-0">
-                      <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
-                        <Receipt className="w-4 h-4 text-orange-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900">{formatCurrency(r.amount)}</p>
-                        <p className="text-xs text-gray-400">{new Date(r.date).toLocaleDateString("el-GR")}</p>
-                      </div>
-                      <span className="flex items-center gap-1 text-xs text-green-600 font-medium shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Έτοιμη για λήψη
-                      </span>
-                      <a href={r.filePath} download target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium shrink-0">
-                        <Download className="w-3.5 h-3.5" /> Λήψη
-                      </a>
-                      <button onClick={() => deleteReceipt(r.id)}
-                        className="text-gray-300 hover:text-red-500 transition-colors shrink-0">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Payment history */}
-          <Card>
-            <CardHeader><CardTitle className="text-base">Ιστορικό Πληρωμών</CardTitle></CardHeader>
-            <CardContent>
-              {payments.length === 0 ? (
-                <p className="text-center py-8 text-gray-400 text-sm">Δεν υπάρχουν καταγεγραμμένες πληρωμές.</p>
-              ) : (
-                <div className="space-y-1">
-                  {payments.map(p => (
-                    <div key={p.id} className="flex items-center gap-3 py-3 border-b border-gray-100 last:border-0">
-                      <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center shrink-0">
-                        <CreditCard className="w-4 h-4 text-green-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900">{p.description}</p>
-                        <p className="text-xs text-gray-400">
-                          {new Date(p.date).toLocaleDateString("el-GR")}
-                          {p.paymentMethod && ` · ${p.paymentMethod}`}
-                        </p>
-                      </div>
-                      <span className="text-sm font-semibold text-green-600 shrink-0">+{formatCurrency(p.amount)}</span>
-                      <button onClick={() => deletePayment(p.id, p.amount)}
-                        className="text-gray-300 hover:text-red-500 transition-colors shrink-0">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {/* ═══════════════ TAB: EXAMS ═══════════════ */}
       {activeTab === "exams" && (
         <div>
@@ -1377,7 +1115,6 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
           enrollments={enrollments}
           studentGroups={studentGroups}
           studentExams={studentExams}
-          balance={balance}
         />
       )}
 

@@ -36,15 +36,10 @@ model StudentProfile {
   parentEmail             String?
   address                 String?
   comments                String?
-  afm                     String?
-  doy                     String?
-  tuitionBalance          Float               @default(0)
   lastSeenAnnouncementsAt DateTime?
   absences                Absence[]
   examGrades              ExamGrade[]
   grades                  Grade[]
-  payments                Payment[]
-  receipts                Receipt[]
   groups                  StudentGroup[]
   user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments             SubjectEnrollment[]
@@ -106,30 +101,6 @@ model Absence {
   notes     String?
   createdAt DateTime       @default(now())
   student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-}
-
-model Payment {
-  id            String         @id @default(cuid())
-  studentId     String
-  amount        Float
-  date          DateTime
-  description   String
-  paymentMethod String?
-  isPaid        Boolean        @default(true)
-  createdAt     DateTime       @default(now())
-  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-}
-
-model Receipt {
-  id         String         @id @default(cuid())
-  studentId  String
-  amount     Float
-  date       DateTime
-  fileName   String
-  filePath   String
-  fileSize   Int
-  uploadedAt DateTime       @default(now())
-  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 }
 
 model CourseFile {

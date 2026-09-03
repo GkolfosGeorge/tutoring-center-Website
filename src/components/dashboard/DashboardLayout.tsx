@@ -135,9 +135,6 @@ export default function DashboardLayout({
             <Link href="/" className="hover:text-gray-600">
               ← Αρχική
             </Link>
-            <Link href="/dashboard/payments" className="hover:text-gray-600">
-              Πληρωμές
-            </Link>
             <button
               onClick={() => signOut({ callbackUrl: "/" })}
               className="hover:text-gray-600"

@@ -17,7 +17,6 @@ type Student = {
   classYear: string;
   direction: string | null;
   schoolYear: string | null;
-  tuitionBalance: number;
   user: { id: string; name: string; username: string };
   groups: { id: string; groupId: string; group: { id: string; name: string } }[];
 };
@@ -83,7 +82,7 @@ const EMPTY_FORM = {
   firstName: "", lastName: "", phone: "", email: "",
   fatherName: "", fatherPhone: "", motherName: "", motherPhone: "",
   primaryContact: "FATHER" as "FATHER" | "MOTHER",
-  parentEmail: "", address: "", comments: "", afm: "", doy: "",
+  parentEmail: "", address: "", comments: "",
 };
 
 function MultiGroupSelect({
@@ -233,7 +232,6 @@ export default function StudentsPage() {
         password: form.password,
         classYear: form.classYear,
         direction: form.direction || null,
-        tuitionBalance: totalAnnual,
         groupIds: form.groupIds,
         schoolYear: form.schoolYear || null,
         firstName: form.firstName || null,
@@ -248,8 +246,6 @@ export default function StudentsPage() {
         parentEmail: form.parentEmail || null,
         address: form.address || null,
         comments: form.comments || null,
-        afm: form.afm || null,
-        doy: form.doy || null,
       }),
     });
 
@@ -438,19 +434,6 @@ export default function StudentsPage() {
                               <Input value={form.parentEmail} onChange={e => setForm({ ...form, parentEmail: e.target.value })} placeholder="parent@email.com" className="sm:max-w-sm" />
                             </div>
                             <div>
-                              <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία (για αποδείξεις)</h4>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">ΑΦΜ</label>
-                                  <Input value={form.afm} onChange={e => setForm({ ...form, afm: e.target.value })} placeholder="π.χ. 123456789" />
-                                </div>
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">ΔΟΥ</label>
-                                  <Input value={form.doy} onChange={e => setForm({ ...form, doy: e.target.value })} placeholder="π.χ. Α' Αθηνών" />
-                                </div>
-                              </div>
-                            </div>
-                            <div>
                               <label className="block text-sm font-medium text-gray-700 mb-1">Σχόλια / Παρατηρήσεις</label>
                               <textarea value={form.comments} onChange={e => setForm({ ...form, comments: e.target.value })}
                                 rows={3} placeholder="Ελεύθερη καταγραφή..."
@@ -496,11 +479,6 @@ export default function StudentsPage() {
                           </div>
                         ))}
                       </div>
-                      {totalAnnual > 0 && (
-                        <p className="text-xs text-gray-400 mt-2">
-                          Το αρχικό υπόλοιπο θα οριστεί αυτόματα σε <strong className="text-gray-600">{totalAnnual.toFixed(2)}€</strong>.
-                        </p>
-                      )}
                     </div>
                   )}
 

@@ -10,7 +10,6 @@ type WeeklySlot = { id: string; dayOfWeek: number; startTime: string; endTime: s
 type Enrollment = { id: string; subject: string; costPerHour: number; durationMinutes: number; slots: WeeklySlot[] };
 type SessionStatus = { id: string; enrollmentId: string; date: string; held: boolean };
 type Absence = { id: string; subject: string; date: string; justified: boolean };
-type Payment = { id: string; amount: number; date: string; description: string; paymentMethod: string | null };
 type StudentGroup = { id: string; groupId: string; subjects: string | null; group: { id: string; name: string } };
 type GroupClassEvent = { id: string; groupName: string; subject: string; date: string; startTime: string; endTime: string; classroom: string | null };
 type StudentExam = {
@@ -25,7 +24,6 @@ type Profile = {
   firstName: string | null; lastName: string | null;
   fatherName: string | null; motherName: string | null; primaryContact: string | null;
   parentEmail: string | null;
-  tuitionBalance: number;
   user: { name: string; username: string };
 };
 
@@ -74,13 +72,11 @@ function generatePrintHTML(opts: {
   sessions: SessionStatus[];
   absences: Absence[];
   groupEvents: GroupClassEvent[];
-  payments: Payment[];
   exams: StudentExam[];
   allAbsences: Absence[];
   selMonth: { year: number; month: number };
-  balance: number;
 }): string {
-  const { mode, profile, enrollments, sessions, absences, groupEvents, payments, exams, allAbsences, selMonth, balance } = opts;
+  const { mode, profile, enrollments, sessions, absences, groupEvents, exams, allAbsences, selMonth } = opts;
 
   const si = (subject: string) => getSubjIdx(enrollments, subject);
 
@@ -195,22 +191,6 @@ function generatePrintHTML(opts: {
     }).join("") + `</div>`;
   }
 
-  // ── Payments ──────────────────────────────────────────────────────────────
-  function paymentsHTML(list: Payment[], showBalance = false): string {
-    if (list.length === 0) return `<p style="font-size:7.5pt;color:#9ca3af;font-style:italic;margin:4px 0;">Δεν υπάρχουν πληρωμές.</p>`;
-    const total = list.reduce((s, p) => s + p.amount, 0);
-    let t = `<table style="width:100%;border-collapse:collapse;font-size:7.5pt;">`;
-    t += `<tr style="background:#f3f4f6;"><th style="padding:3px 5px;text-align:left;border-bottom:1px solid #e5e7eb;">Ημερομηνία</th><th style="padding:3px 5px;text-align:left;border-bottom:1px solid #e5e7eb;">Περιγραφή</th><th style="padding:3px 5px;text-align:left;border-bottom:1px solid #e5e7eb;">Τρόπος</th><th style="padding:3px 5px;text-align:right;border-bottom:1px solid #e5e7eb;">Ποσό</th></tr>`;
-    for (const p of list) {
-      t += `<tr><td style="padding:2px 5px;border-bottom:1px solid #f9fafb;">${new Date(p.date).toLocaleDateString("el-GR")}</td><td style="padding:2px 5px;border-bottom:1px solid #f9fafb;">${p.description}</td><td style="padding:2px 5px;border-bottom:1px solid #f9fafb;">${p.paymentMethod ?? "—"}</td><td style="padding:2px 5px;border-bottom:1px solid #f9fafb;text-align:right;font-weight:600;color:#059669;">+${p.amount.toFixed(2)}€</td></tr>`;
-    }
-    if (showBalance) {
-      t += `<tr style="background:#f3f4f6;"><td colspan="3" style="padding:3px 5px;font-weight:700;">Σύνολο:</td><td style="padding:3px 5px;text-align:right;font-weight:700;color:#059669;">${total.toFixed(2)}€</td></tr>`;
-      t += `<tr style="background:${balance>0?"#fef2f2":"#f0fdf4"};"><td colspan="3" style="padding:3px 5px;font-weight:700;">Υπόλοιπο:</td><td style="padding:3px 5px;text-align:right;font-weight:700;color:${balance>0?"#dc2626":"#059669"};">${Math.abs(balance).toFixed(2)}€${balance>0?" (οφειλή)":""}</td></tr>`;
-    }
-    return t + `</table>`;
-  }
-
   // ── Absences by month (overall) ───────────────────────────────────────────
   function absencesByMonthHTML(): string {
     if (allAbsences.length === 0) return `<p style="font-size:7.5pt;color:#9ca3af;font-style:italic;margin:4px 0;">Δεν υπάρχουν καταγεγραμμένες απουσίες.</p>`;
@@ -259,24 +239,16 @@ function generatePrintHTML(opts: {
         <span>Απουσίες μήνα: <strong style="color:#dc2626;">${totalAbs}</strong></span>
         <span>Ακυρωμένα μαθήματα: <strong>${cancelled}</strong></span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;">
-        <div>
-          ${sectionTitle("Εξετάσεις Μήνα")}
-          ${examsHTML(exams)}
-        </div>
-        <div>
-          ${sectionTitle("Πληρωμές Μήνα")}
-          ${paymentsHTML(payments, true)}
-        </div>
+      <div style="margin-top:12px;">
+        ${sectionTitle("Εξετάσεις Μήνα")}
+        ${examsHTML(exams)}
       </div>`;
   } else {
     body = `
       ${sectionTitle("Απουσίες ανά Μήνα", `(${allAbsences.length} σύνολο)`)}
       ${absencesByMonthHTML()}
       ${sectionTitle("Εξετάσεις")}
-      ${examsHTML(exams)}
-      ${sectionTitle("Ιστορικό Πληρωμών")}
-      ${paymentsHTML(payments, true)}`;
+      ${examsHTML(exams)}`;
   }
 
   // ── Full document ──────────────────────────────────────────────────────────
@@ -298,10 +270,9 @@ interface Props {
   enrollments: Enrollment[];
   studentGroups: StudentGroup[];
   studentExams: StudentExam[];
-  balance: number;
 }
 
-export default function StudentSummary({ profile, enrollments, studentGroups, studentExams, balance }: Props) {
+export default function StudentSummary({ profile, enrollments, studentGroups, studentExams }: Props) {
   const [mode, setMode] = useState<"monthly" | "overall">("monthly");
   const [selMonth, setSelMonth] = useState(() => {
     const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() };
@@ -310,7 +281,6 @@ export default function StudentSummary({ profile, enrollments, studentGroups, st
   const [absences, setAbsences] = useState<Absence[]>([]);
   const [groupEvents, setGroupEvents] = useState<GroupClassEvent[]>([]);
   const [allAbsences, setAllAbsences] = useState<Absence[]>([]);
-  const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [emailSending, setEmailSending] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -339,19 +309,9 @@ export default function StudentSummary({ profile, enrollments, studentGroups, st
 
   const loadAll = useCallback(async () => {
     setLoading(true);
-    const [aRes, pRes] = await Promise.all([
-      fetch(`/api/absences?studentId=${profile.id}`),
-      fetch(`/api/payments?studentId=${profile.id}`),
-    ]);
+    const aRes = await fetch(`/api/absences?studentId=${profile.id}`);
     if (aRes.ok) setAllAbsences(await aRes.json());
-    if (pRes.ok) setAllPayments(await pRes.json());
     setLoading(false);
-  }, [profile.id]);
-
-  // Always load payments (used in both modes)
-  useEffect(() => {
-    fetch(`/api/payments?studentId=${profile.id}`)
-      .then(r => r.json()).then(d => { if (Array.isArray(d)) setAllPayments(d); });
   }, [profile.id]);
 
   useEffect(() => {
@@ -359,10 +319,6 @@ export default function StudentSummary({ profile, enrollments, studentGroups, st
   }, [mode, loadMonthly, loadAll]);
 
   // Derived monthly data
-  const monthlyPayments = allPayments.filter(p => {
-    const d = new Date(p.date);
-    return d.getUTCFullYear() === selMonth.year && d.getUTCMonth() === selMonth.month;
-  });
   const monthlyExams = studentExams.filter(ex => {
     const ds = ex.grade?.writtenDate ?? ex.examDate;
     if (!ds) return false;
@@ -375,11 +331,10 @@ export default function StudentSummary({ profile, enrollments, studentGroups, st
     if (loading) return "";
     return generatePrintHTML({
       mode, profile, enrollments, sessions, absences, groupEvents,
-      payments: mode === "monthly" ? monthlyPayments : allPayments,
       exams: mode === "monthly" ? monthlyExams : studentExams,
-      allAbsences, selMonth, balance,
+      allAbsences, selMonth,
     });
-  }, [loading, mode, profile, enrollments, sessions, absences, groupEvents, allPayments, allAbsences, selMonth, studentExams, balance]);
+  }, [loading, mode, profile, enrollments, sessions, absences, groupEvents, allAbsences, selMonth, studentExams]);
 
   function handlePrint() {
     const win = window.open("", "_blank");

@@ -63,6 +63,20 @@
 ## Τμήματα — καρτέλα "Πρόγραμμα" read-only (2026-08-25)
 Η καρτέλα Πρόγραμμα μέσα σε ένα τμήμα (`/admin/groups`) είχε δικιά της φόρμα δημιουργίας/διαγραφής μαθήματος (call στο ίδιο `/api/class-events` με το Ημερολόγιο) — δύο σημεία διαχείρισης για το ίδιο πράγμα. Αφαιρέθηκε η φόρμα· η καρτέλα δείχνει πλέον μόνο read-only ό,τι υπάρχει ήδη στο ημερολόγιο, με link προς `/admin/calendar` για αλλαγές. Καταχώρηση/τροποποίηση προγράμματος γίνεται ΜΟΝΟ από το Ημερολόγιο πλέον.
 
+## Αφαίρεση Πληρωμών/Αποδείξεων (2026-09-03)
+Αποφασίστηκε ρητά (λόγοι ασφάλειας/διακριτικότητας — οι γονείς ενημερώνονται πλέον με άλλο τρόπο, εκτός εφαρμογής) να μην εμφανίζεται ΚΑΘΟΛΟΥ τίποτα σχετικό με χρήματα στην εφαρμογή. Αφαιρέθηκαν εντελώς (UI + API + Prisma models, με πραγματικό migration στη Neon — τα δεδομένα ήταν δοκιμαστικά, καμία απώλεια πραγματικών εγγραφών):
+- **Models `Payment` και `Receipt`** (και τα relations τους από το `StudentProfile`) — `DROP TABLE` και στα δύο.
+- **`StudentProfile.tuitionBalance`** (υπόλοιπο διδάκτρων) — `DROP COLUMN`.
+- **`StudentProfile.afm`/`doy`** (ΑΦΜ/ΔΟΥ) — υπήρχαν αποκλειστικά για έκδοση αποδείξεων ("Φορολογικά Στοιχεία για αποδείξεις"), οπότε έφυγαν μαζί με το Receipt.
+- Routes `/api/payments`, `/api/receipts`, σελίδα `/dashboard/payments` (και το link "Πληρωμές" στο header του dashboard) — διαγράφηκαν εντελώς.
+- `StudentCard.tsx` (`/admin/students/[id]`): αφαιρέθηκε ολόκληρη η καρτέλα "Πληρωμές" (balance card, καταχώρηση πληρωμής/απόδειξης, ιστορικά) και η ενότητα "Φορολογικά Στοιχεία" από τα στοιχεία μαθητή.
+- `StudentSummary.tsx` (εκτύπωση/PDF/email σύνοψης): αφαιρέθηκε η ενότητα "Πληρωμές"/"Υπόλοιπο" από το print HTML (μηνιαία και συνολική σύνοψη) — παρέμειναν πρόγραμμα/απουσίες/εξετάσεις.
+- `admin/students/page.tsx`: αφαιρέθηκαν τα πεδία ΑΦΜ/ΔΟΥ και το αρχικό «θα οριστεί αυτόματα υπόλοιπο» από τη φόρμα εγγραφής μαθητή.
+- `formatCurrency()` αφαιρέθηκε από το `src/lib/utils.ts` (δεν είχε άλλη χρήση εκτός payments/receipts).
+- Διαγράφηκαν και τα (δοκιμαστικά) uploaded αρχεία αποδείξεων από `public/uploads/receipts/`.
+- **Ρητά ΔΕΝ αγγίχτηκε** το `SubjectEnrollment.costPerHour` (κόστος μαθήματος €/έτος) — είναι εσωτερικό, μόνο για admin, ξεχωριστό μοντέλο/πεδίο από Payment/Receipt/tuitionBalance και δεν ζητήθηκε ρητά η αφαίρεσή του.
+- Migration: `prisma/migrations/20260903085933_remove_payments_receipts/` (χειροκίνητος φάκελος + `migrate diff --from-schema-datasource` + `migrate deploy`, βλ. "Dev tooling gotchas" — το παραγόμενο SQL ελέγχθηκε πριν το deploy, καμία απρόσμενη διαφορά).
+
 ## Homepage redesign — "Classic Academic" navy/gold (2026-08-27)
 Πλήρης ανασχεδιασμός της δημόσιας αρχικής σελίδας (`/`) και του sticky navbar. Δεν αγγίχτηκε `/dashboard` ούτε `/admin` (πέρα από το session-aware μέρος του navbar, βλ. παρακάτω), εκτός από ένα προϋπάρχον coupling με το `Footer` (βλ. σημείωση παρακάτω).
 
@@ -154,3 +168,4 @@
 - [x] Διδάσκοντες (`StaffTeacher`): `/admin/staff` (CRUD + ανάθεση τμημάτων) έτοιμο 2026-08-25, αυτόματη σύνδεση με `ClassEvent` για μηνιαίες ώρες. Το παλιό δημόσιο `model Teacher`/`/teachers` αφαιρέθηκε εντελώς.
 - [x] `npm run build` + `tsc --noEmit` καθαρά, ΚΑΙ δοκιμάστηκε σε πραγματικό browser από τον χρήστη 2026-08-25 (πρόσθεσε καθηγητή, ανάθεση μαθήματος/τμήματος) — βρέθηκε και διορθώθηκε bug στις μηνιαίες ώρες (βλ. "Διδάσκοντες / StaffTeacher"). Commit έγινε αφού επιβεβαιώθηκε ότι δουλεύει.
 - [x] Homepage redesign "Classic Academic" (navy/gold): navbar+όλες οι ενότητες της αρχικής+footer έτοιμα 2026-08-27, `npm run build`+`tsc --noEmit` καθαρά, δοκιμάστηκε σε πραγματικό browser (Claude-in-Chrome) — hero, dropdowns, quick-access, κάρτες, Edu Shots με πραγματικό δοκιμαστικό άρθρο+εικόνα, footer. Βλ. "Homepage redesign" παραπάνω για λεπτομέρειες, εκκρεμή links, και το γνωστό side-effect στο admin footer.
+- [x] Αφαίρεση Πληρωμών/Αποδείξεων: models `Payment`/`Receipt` + `tuitionBalance`/`afm`/`doy` αφαιρέθηκαν εντελώς (UI+API+schema+migration στη Neon) 2026-09-03, `npm run build`+`tsc --noEmit` καθαρά. Βλ. "Αφαίρεση Πληρωμών/Αποδείξεων" παραπάνω.
