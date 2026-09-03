@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { buildScheduleSummaries, formatScheduleDate, DAYS_FULL, type ScheduleSummary } from "@/lib/classSchedule";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -54,19 +55,6 @@ type ClassEvent = {
   endTime: string;
   classroom?: string | null;
   recurrenceId?: string | null;
-};
-
-type ScheduleSummary = {
-  key: string;
-  recurrenceId: string | null;
-  subject: string;
-  startTime: string;
-  endTime: string;
-  dayOfWeek: number;
-  lastDate: string;
-  count: number;
-  classroom: string | null;
-  firstEventId: string;
 };
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -477,38 +465,6 @@ type GroupCardProps = {
   onRemoveMember: (m: Member) => void;
 };
 
-const DAYS_FULL = ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
-
-function buildSummaries(events: ClassEvent[]): ScheduleSummary[] {
-  const map = new Map<string, ScheduleSummary>();
-  for (const ev of events) {
-    const key = ev.recurrenceId ?? ev.id;
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        recurrenceId: ev.recurrenceId ?? null,
-        subject: ev.subject,
-        startTime: ev.startTime,
-        endTime: ev.endTime,
-        dayOfWeek: new Date(ev.date).getUTCDay(),
-        lastDate: ev.date,
-        count: 0,
-        classroom: ev.classroom ?? null,
-        firstEventId: ev.id,
-      });
-    }
-    const s = map.get(key)!;
-    s.count++;
-    if (ev.date > s.lastDate) s.lastDate = ev.date;
-  }
-  return [...map.values()].sort((a, b) => a.subject.localeCompare(b.subject, "el"));
-}
-
-function formatSummaryDate(iso: string) {
-  const d = new Date(iso);
-  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
-}
-
 function GroupCard({
   group, expandedId, detail, detailLoading, activeTab,
   events, eventsLoading, showAddStudent,
@@ -521,7 +477,7 @@ function GroupCard({
 }: GroupCardProps) {
   const isExpanded = expandedId === group.id;
   const isDetailForThisGroup = detail?.id === group.id;
-  const scheduleSummaries = useMemo(() => buildSummaries(events), [events]);
+  const scheduleSummaries = useMemo(() => buildScheduleSummaries(events), [events]);
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
@@ -769,8 +725,8 @@ function GroupCard({
                               </div>
                               <p className="text-gray-700 mt-1 font-medium">
                                 {s.recurrenceId
-                                  ? <>Κάθε <span className="text-blue-700">{DAYS_FULL[s.dayOfWeek]}</span> {s.startTime}–{s.endTime} · έως {formatSummaryDate(s.lastDate)}</>
-                                  : <>{DAYS_GR[s.dayOfWeek]} {formatSummaryDate(s.lastDate)} {s.startTime}–{s.endTime}</>
+                                  ? <>Κάθε <span className="text-blue-700">{DAYS_FULL[s.dayOfWeek]}</span> {s.startTime}–{s.endTime} · έως {formatScheduleDate(s.lastDate)}</>
+                                  : <>{DAYS_GR[s.dayOfWeek]} {formatScheduleDate(s.lastDate)} {s.startTime}–{s.endTime}</>
                                 }
                               </p>
                               {s.recurrenceId && (
