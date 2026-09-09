@@ -172,6 +172,13 @@ export default function AdminCalendarPage() {
     await loadEvents();
   }
 
+  async function handleDeleteSeries(ev: ClassEvent) {
+    if (!ev.recurrenceId) return;
+    setConfirmDelete(null);
+    await fetch(`/api/class-events?recurrenceId=${ev.recurrenceId}`, { method: "DELETE" });
+    await loadEvents();
+  }
+
   function getDaysInMonth(y: number, m: number) { return new Date(y, m + 1, 0).getDate(); }
   function getFirstDayOfWeek(y: number, m: number) {
     const d = new Date(y, m, 1).getDay();
@@ -558,13 +565,23 @@ export default function AdminCalendarPage() {
               </p>
               {confirmDelete.recurrenceId && (
                 <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2 mt-3">
-                  Αυτό το μάθημα είναι μέρος επαναλαμβανόμενης σειράς. Θα διαγραφεί μόνο αυτή η ημερομηνία.
+                  Αυτό το μάθημα είναι μέρος επαναλαμβανόμενης σειράς.
                 </p>
               )}
               <div className="flex gap-3 mt-5">
-                <Button variant="destructive" onClick={() => handleDelete(confirmDelete)}>Διαγραφή</Button>
+                <Button variant="destructive" onClick={() => handleDelete(confirmDelete)}>
+                  {confirmDelete.recurrenceId ? "Διαγραφή μόνο αυτής της ημέρας" : "Διαγραφή"}
+                </Button>
                 <Button variant="ghost" onClick={() => setConfirmDelete(null)}>Ακύρωση</Button>
               </div>
+              {confirmDelete.recurrenceId && (
+                <button
+                  onClick={() => handleDeleteSeries(confirmDelete)}
+                  className="text-xs text-red-600 hover:text-red-800 underline mt-3"
+                >
+                  Διαγραφή ολόκληρης της επαναλαμβανόμενης σειράς
+                </button>
+              )}
             </motion.div>
           </motion.div>
         )}
