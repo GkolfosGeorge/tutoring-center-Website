@@ -12,6 +12,7 @@ model User {
   name           String
   username       String          @unique
   password       String
+  plainPassword  String? // καθαρό κείμενο, μόνο για ADMIN-visible εμφάνιση στην καρτέλα μαθητή — βλ. CLAUDE.md
   role           String          @default("STUDENT")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt

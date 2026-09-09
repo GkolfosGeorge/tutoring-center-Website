@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const profile = await prisma.studentProfile.findUnique({
     where: { id },
     include: {
-      user: { select: { name: true, username: true } },
+      user: { select: { name: true, username: true, plainPassword: true } },
       enrollments: { select: { id: true, subject: true }, orderBy: { subject: "asc" } },
       groups: { select: { groupId: true, subjects: true } },
     },
@@ -49,7 +49,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const userUpdate: any = {};
   if (name) userUpdate.name = name;
-  if (password) userUpdate.password = await bcrypt.hash(password, 10);
+  if (password) {
+    userUpdate.password = await bcrypt.hash(password, 10);
+    userUpdate.plainPassword = password;
+  }
   if (username && username !== profile.user.username) {
     const existing = await prisma.user.findUnique({ where: { username } });
     if (existing) return NextResponse.json({ error: "Username exists" }, { status: 400 });

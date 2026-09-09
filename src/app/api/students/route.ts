@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       name,
       username,
       password: hashed,
+      plainPassword: password,
       role: "STUDENT",
       studentProfile: {
         create: {

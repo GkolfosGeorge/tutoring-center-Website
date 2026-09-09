@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Trash2, ChevronLeft, ChevronRight,
   BookOpen, Clock, Calendar, X, Check, AlertCircle,
-  User, ChevronDown, Save, ClipboardList, FileText, GraduationCap, CheckCircle2,
+  User, ChevronDown, Save, ClipboardList, FileText, GraduationCap, CheckCircle2, Printer,
 } from "lucide-react";
 import StudentSummary from "./StudentSummary";
 import Link from "next/link";
@@ -74,7 +74,7 @@ type Profile = {
   panhellenicGeneralScore: number | null;
   panhellenicPoints: number | null;
   panhellenicGrades: string | null;
-  user: { name: string; username: string };
+  user: { name: string; username: string; plainPassword: string | null };
   enrollments: Enrollment[];
   grades: any[];
   groups: StudentGroup[];
@@ -98,6 +98,80 @@ const MONTH_NAMES = [
   "Ιανουάριος", "Φεβρουάριος", "Μάρτιος", "Απρίλιος", "Μάιος", "Ιούνιος",
   "Ιούλιος", "Αύγουστος", "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος",
 ];
+
+// ── Καρτέλα μαθητή — εκτύπωση/PDF (στοιχεία εγγραφής, όχι πρόγραμμα/απουσίες) ──
+
+function primaryContactNameForPrint(p: Profile): string | null {
+  if (p.primaryContact === "MOTHER" && p.motherName) return p.motherName;
+  if (p.primaryContact === "FATHER" && p.fatherName) return p.fatherName;
+  return p.fatherName ?? p.motherName ?? null;
+}
+
+function generateProfilePrintHTML(profile: Profile, enrollments: Enrollment[], studentGroups: StudentGroup[]): string {
+  const logoOrigin = typeof window !== "undefined" ? window.location.origin : "";
+
+  function row(label: string, value: string | null | undefined) {
+    if (!value) return "";
+    return `<div style="display:flex;padding:7px 0;border-bottom:1px solid #e5e7eb;">
+      <div style="width:165px;flex-shrink:0;font-size:9pt;color:#6b7280;">${label}</div>
+      <div style="font-size:10.5pt;color:#111827;font-weight:600;">${value}</div>
+    </div>`;
+  }
+
+  function sectionTitle(label: string) {
+    return `<div style="font-size:9.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#4b5563;border-left:3px solid #1e3a8a;padding-left:7px;margin:21px 0 7px;">${label}</div>`;
+  }
+
+  const groupsStr = studentGroups.map(sg => sg.group.name).join(", ") || null;
+  const subjectsStr = enrollments.length > 0
+    ? enrollments.map(e => `${e.subject}${e.costPerHour > 0 ? ` (${e.costPerHour}€/έτος)` : ""}`).join(", ")
+    : null;
+
+  const body = `
+    ${sectionTitle("Στοιχεία Μαθητή")}
+    ${row("Ονοματεπώνυμο", profile.user.name)}
+    ${row("Username", profile.user.username)}
+    ${row("Τάξη", `${profile.classYear}${profile.direction ? ` · ${profile.direction}` : ""}`)}
+    ${row("Σχολική Χρονιά", profile.schoolYear)}
+    ${row("Τηλέφωνο Μαθητή", profile.phone)}
+    ${row("Email Μαθητή", profile.email)}
+    ${row("Τμήμα/Ομάδα", groupsStr)}
+    ${row("Μαθήματα", subjectsStr)}
+
+    ${sectionTitle("Στοιχεία Γονέων")}
+    ${row("Όνομα Πατέρα", profile.fatherName)}
+    ${row("Τηλέφωνο Πατέρα", profile.fatherPhone)}
+    ${row("Όνομα Μητέρας", profile.motherName)}
+    ${row("Τηλέφωνο Μητέρας", profile.motherPhone)}
+    ${row("Κύριος Επικοινωνίας", primaryContactNameForPrint(profile))}
+    ${row("Email Γονέα", profile.parentEmail)}
+    ${row("Διεύθυνση", profile.address)}
+
+    ${sectionTitle("Φορολογικά Στοιχεία")}
+    ${row("ΑΦΜ", profile.afm)}
+    ${row("ΔΟΥ", profile.doy)}
+
+    ${profile.comments ? `${sectionTitle("Σχόλια")}<div style="font-size:9.5pt;color:#374151;white-space:pre-wrap;">${profile.comments}</div>` : ""}
+  `;
+
+  const header = `<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:16px;">
+    <div>
+      <img src="${logoOrigin}/logo-x.jpg" alt="Φροντιστήριο Χριστακόγλου" style="height:48px;width:auto;">
+      <div style="font-size:9.5pt;color:#6b7280;margin-top:6px;">Καρτέλα Μαθητή${profile.schoolYear ? ` — Σχολική Χρονιά ${profile.schoolYear}` : ""}</div>
+    </div>
+    <div style="text-align:right;font-size:8pt;color:#9ca3af;">${new Date().toLocaleDateString("el-GR")}</div>
+  </div>`;
+
+  return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8">
+<title>Καρτέλα — ${profile.user.name}</title>
+<style>
+  @page { size: A4; margin: 1.3cm 1.6cm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; font-size: 9pt; line-height: 1.3; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head><body>${header}${body}</body></html>`;
+}
 
 function toUTCDateKey(date: Date | string) {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -454,6 +528,15 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
     setPanSaving(false);
   }
 
+  function handlePrintProfile() {
+    const html = generateProfilePrintHTML(initialProfile, enrollments, studentGroups);
+    const win = window.open("", "_blank");
+    if (!win) return;
+    win.document.write(html);
+    win.document.close();
+    setTimeout(() => win.print(), 350);
+  }
+
   const daysInMonth = getDaysInMonth(currentMonth.year, currentMonth.month);
   const firstDay = getFirstDayOfWeek(currentMonth.year, currentMonth.month);
   const today = new Date();
@@ -562,6 +645,9 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
             )}
           </div>
         </div>
+        <Button variant="outline" size="sm" onClick={handlePrintProfile} className="gap-1.5 flex-shrink-0">
+          <Printer className="w-4 h-4" /> Εκτύπωση Καρτέλας
+        </Button>
       </div>
 
       {/* Student details collapsible */}
@@ -608,6 +694,14 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                         <label className="block text-xs text-gray-500 mb-1">Username</label>
                         <Input value={df.username} onChange={e => setDf(p => ({ ...p, username: e.target.value }))}
                           placeholder="π.χ. gpapadopoulos" className="h-9 font-mono" />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1">Τρέχων Κωδικός</label>
+                        <div className="h-9 px-3 flex items-center rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700">
+                          {initialProfile.user.plainPassword ?? (
+                            <span className="text-gray-400 font-sans italic">Δεν έχει καταχωρηθεί — όρισε νέο κωδικό</span>
+                          )}
+                        </div>
                       </div>
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">Νέος Κωδικός (προαιρετικό)</label>
