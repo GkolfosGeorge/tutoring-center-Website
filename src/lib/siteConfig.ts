@@ -11,13 +11,13 @@ export const CONTACT = {
 mapsUrl: "https://maps.app.goo.gl/CNfgKiCwWVtMFfxK8",
   // TODO: πραγματικό σταθερό τηλέφωνο — mock τιμή προς αντικατάσταση.
   // `phone` τροφοδοτεί το tel: link (χωρίς κενά), `phoneDisplay` το ορατό κείμενο.
-  phone: "2310000000",
-  phoneDisplay: "2310 000000",
+  phone: "2391052332",
+  phoneDisplay: "23910 52332",
   // TODO: πραγματικό κινητό τηλέφωνο — mock τιμή προς αντικατάσταση.
-  mobile: "6900000000",
-  mobileDisplay: "690 0000000",
+  mobile: "6936851518",
+  mobileDisplay: "693 68 51 518",
   // TODO: πραγματικό email επικοινωνίας — mock τιμή προς αντικατάσταση.
-  email: "info@example.gr",
+  email: "frontistirio.me.christakoglou@gmail.com",
 };
 // Stadiodromia.gr links (Βάσεις-Σχολές κ.λπ., dropdown "Εκπαιδευτικές
 // Υπηρεσίες") ζουν πλέον σε src/lib/constants/external-links.ts — διαβάζουν
