@@ -39,7 +39,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     name, username, password, classYear, direction,
     schoolYear, firstName, lastName, phone, email,
     fatherName, fatherPhone, motherName, motherPhone, primaryContact,
-    parentEmail, address, comments, afm, doy,
+    parentEmail, address, comments, afm, afmOwner, doy,
     panhellenicSchool, panhellenicInstitution, panhellenicCity,
     panhellenicGeneralScore, panhellenicPoints, panhellenicGrades,
   } = await req.json();
@@ -82,6 +82,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       address: address !== undefined ? (address || null) : undefined,
       comments: comments !== undefined ? (comments || null) : undefined,
       afm: afm !== undefined ? (afm || null) : undefined,
+      afmOwner: afmOwner !== undefined ? (afmOwner || null) : undefined,
       doy: doy !== undefined ? (doy || null) : undefined,
       panhellenicSchool: panhellenicSchool !== undefined ? (panhellenicSchool || null) : undefined,
       panhellenicInstitution: panhellenicInstitution !== undefined ? (panhellenicInstitution || null) : undefined,

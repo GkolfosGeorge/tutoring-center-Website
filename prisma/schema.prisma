@@ -38,6 +38,7 @@ model StudentProfile {
   address                 String?
   comments                String?
   afm                     String?
+  afmOwner                String? // "FATHER" | "MOTHER" — ΑΦΜ ανήκει σε πατέρα ή μητέρα
   doy                     String?
   // Βαθμοί Πανελληνίων (Γ' Λυκείου) — καταχωρούνται στο τέλος της χρονιάς ώστε να
   // μπορούν να περάσουν στο SuccessStory χωρίς νέα πληκτρολόγηση, βλ. CLAUDE.md.

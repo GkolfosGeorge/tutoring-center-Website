@@ -73,7 +73,7 @@ const EMPTY_FORM = {
   firstName: "", lastName: "", phone: "", email: "",
   fatherName: "", fatherPhone: "", motherName: "", motherPhone: "",
   primaryContact: "FATHER" as "FATHER" | "MOTHER",
-  parentEmail: "", address: "", comments: "", afm: "", doy: "",
+  parentEmail: "", address: "", comments: "", afm: "", afmOwner: null as "FATHER" | "MOTHER" | null, doy: "",
 };
 
 function MultiGroupSelect({
@@ -229,6 +229,7 @@ export default function StudentsPage() {
         address: form.address || null,
         comments: form.comments || null,
         afm: form.afm || null,
+        afmOwner: form.afmOwner || null,
         doy: form.doy || null,
       }),
     });
@@ -428,10 +429,24 @@ export default function StudentsPage() {
                             </div>
                             <div>
                               <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία</h4>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
                                 <div>
                                   <label className="block text-sm font-medium text-gray-700 mb-1">ΑΦΜ</label>
                                   <Input value={form.afm} onChange={e => setForm({ ...form, afm: e.target.value })} placeholder="π.χ. 123456789" />
+                                </div>
+                                <div className="flex items-center gap-4 h-10">
+                                  <label className="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer">
+                                    <input type="radio" name="afmOwner" checked={form.afmOwner === "FATHER"}
+                                      onChange={() => setForm({ ...form, afmOwner: "FATHER" })}
+                                      className="w-4 h-4 text-blue-600" />
+                                    Πατέρα
+                                  </label>
+                                  <label className="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer">
+                                    <input type="radio" name="afmOwner" checked={form.afmOwner === "MOTHER"}
+                                      onChange={() => setForm({ ...form, afmOwner: "MOTHER" })}
+                                      className="w-4 h-4 text-blue-600" />
+                                    Μητέρας
+                                  </label>
                                 </div>
                                 <div>
                                   <label className="block text-sm font-medium text-gray-700 mb-1">ΔΟΥ</label>

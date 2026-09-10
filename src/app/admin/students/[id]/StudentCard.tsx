@@ -67,6 +67,7 @@ type Profile = {
   address: string | null;
   comments: string | null;
   afm: string | null;
+  afmOwner: string | null;
   doy: string | null;
   panhellenicSchool: string | null;
   panhellenicInstitution: string | null;
@@ -105,6 +106,12 @@ function primaryContactNameForPrint(p: Profile): string | null {
   if (p.primaryContact === "MOTHER" && p.motherName) return p.motherName;
   if (p.primaryContact === "FATHER" && p.fatherName) return p.fatherName;
   return p.fatherName ?? p.motherName ?? null;
+}
+
+function afmLabelForPrint(p: Profile): string {
+  if (p.afmOwner === "MOTHER") return "ΑΦΜ (Μητέρας)";
+  if (p.afmOwner === "FATHER") return "ΑΦΜ (Πατέρα)";
+  return "ΑΦΜ";
 }
 
 function generateProfilePrintHTML(profile: Profile, enrollments: Enrollment[], studentGroups: StudentGroup[]): string {
@@ -148,7 +155,7 @@ function generateProfilePrintHTML(profile: Profile, enrollments: Enrollment[], s
     ${row("Διεύθυνση", profile.address)}
 
     ${sectionTitle("Φορολογικά Στοιχεία")}
-    ${row("ΑΦΜ", profile.afm)}
+    ${row(afmLabelForPrint(profile), profile.afm)}
     ${row("ΔΟΥ", profile.doy)}
 
     ${profile.comments ? `${sectionTitle("Σχόλια")}<div style="font-size:9.5pt;color:#374151;white-space:pre-wrap;">${profile.comments}</div>` : ""}
@@ -236,6 +243,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
       schoolYear: initialProfile.schoolYear ?? "",
       comments: initialProfile.comments ?? "",
       afm: initialProfile.afm ?? "",
+      afmOwner: (initialProfile.afmOwner as "FATHER" | "MOTHER" | null) ?? null,
       doy: initialProfile.doy ?? "",
       classYear: initialProfile.classYear,
       direction: initialProfile.direction ?? "",
@@ -490,7 +498,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         parentEmail: df.parentEmail || null, address: df.address || null,
         schoolYear: df.schoolYear || null,
         comments: df.comments || null,
-        afm: df.afm || null, doy: df.doy || null,
+        afm: df.afm || null, afmOwner: df.afmOwner || null, doy: df.doy || null,
       }),
     });
     if (!res.ok) {
@@ -778,11 +786,25 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                   </div>
                   <div>
                     <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Φορολογικά Στοιχεία</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">ΑΦΜ</label>
                         <Input value={df.afm} onChange={e => setDf(p => ({ ...p, afm: e.target.value }))}
                           placeholder="π.χ. 123456789" className="h-9" />
+                      </div>
+                      <div className="flex items-center gap-4 h-9">
+                        <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+                          <input type="radio" name="editAfmOwner" checked={df.afmOwner === "FATHER"}
+                            onChange={() => setDf(p => ({ ...p, afmOwner: "FATHER" }))}
+                            className="w-4 h-4 text-blue-600" />
+                          Πατέρα
+                        </label>
+                        <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+                          <input type="radio" name="editAfmOwner" checked={df.afmOwner === "MOTHER"}
+                            onChange={() => setDf(p => ({ ...p, afmOwner: "MOTHER" }))}
+                            className="w-4 h-4 text-blue-600" />
+                          Μητέρας
+                        </label>
                       </div>
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">ΔΟΥ</label>
