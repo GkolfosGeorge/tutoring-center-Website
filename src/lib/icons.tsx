@@ -30,6 +30,8 @@ import {
   FileText,
   Phone,
   Smartphone,
+  Star,
+  Bell,
 } from "lucide-react";
 
 export const STROKE_WIDTH = 1.75;
@@ -76,4 +78,6 @@ export const Icons = {
   smallGroups: Users,
   onlineLearning: Laptop,
   frequentTests: FileText,
+  rating: Star,
+  parentUpdates: Bell,
 };

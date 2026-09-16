@@ -42,11 +42,11 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     type: "dropdown",
-    label: "Εξετάσεις",
+    label: "Σχολείο - Εξετάσεις",
     items: [
       { label: "Τράπεζα Θεμάτων", href: "/exetaseis/trapeza-thematon" },
       { label: "Ύλη Μαθημάτων", href: "/exetaseis/yli-mathimaton" },
-      { label: "Λοιπά", href: "/exetaseis/loipa" },
+      { label: "Σχολικά Βιβλία", href: "/exetaseis/loipa" },
     ],
   },
   {
