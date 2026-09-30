@@ -11,6 +11,9 @@ import GroupPickerPopup from "./GroupPickerPopup";
 
 type Group = { id: string; name: string; classYear: string | null };
 type Assignment = { groupId: string; groupName: string; classYear: string | null; subject: string };
+// Στη φόρμα: ένα τμήμα μπορεί να έχει πολλά μαθήματα με τον ίδιο καθηγητή
+// (π.χ. Άλγεβρα + Μαθηματικά Προσανατολισμού) — ισοπεδώνεται σε Assignment[] στην αποθήκευση.
+type GroupSelection = { groupId: string; groupName: string; classYear: string | null; subjects: string[] };
 type Teacher = {
   id: string;
   fullName: string;
@@ -22,11 +25,22 @@ type Teacher = {
 };
 
 const FALLBACK_SUBJECTS = getAllOfferedSubjects();
-const EMPTY_FORM = { fullName: "", email: "", phone: "", notes: "", assignments: [] as Assignment[] };
+const EMPTY_FORM = { fullName: "", email: "", phone: "", notes: "", groups: [] as GroupSelection[] };
+
+function toGroupSelections(assignments: Assignment[]): GroupSelection[] {
+  const byGroup = new Map<string, GroupSelection>();
+  for (const a of assignments) {
+    const g = byGroup.get(a.groupId) ?? { groupId: a.groupId, groupName: a.groupName, classYear: a.classYear, subjects: [] };
+    g.subjects.push(a.subject);
+    byGroup.set(a.groupId, g);
+  }
+  return [...byGroup.values()];
+}
 
 export default function StaffTeachersClient() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [allGroups, setAllGroups] = useState<Group[]>([]);
+  const [groupSubjects, setGroupSubjects] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -48,6 +62,9 @@ export default function StaffTeachersClient() {
     fetch("/api/groups")
       .then((r) => r.json())
       .then((gs) => setAllGroups(Array.isArray(gs) ? gs : []));
+    fetch("/api/groups/subjects")
+      .then((r) => r.json())
+      .then((m) => setGroupSubjects(m && typeof m === "object" && !Array.isArray(m) ? m : {}));
   }, [load]);
 
   function openCreate() {
@@ -63,7 +80,7 @@ export default function StaffTeachersClient() {
       email: t.email ?? "",
       phone: t.phone ?? "",
       notes: t.notes ?? "",
-      assignments: t.assignments,
+      groups: toGroupSelections(t.assignments),
     });
     setShowForm(true);
   }
@@ -71,20 +88,35 @@ export default function StaffTeachersClient() {
   function onGroupSelectionChange(groupIds: string[]) {
     setForm((f) => {
       const next = groupIds.map((gid) => {
-        const existing = f.assignments.find((a) => a.groupId === gid);
+        const existing = f.groups.find((g) => g.groupId === gid);
         if (existing) return existing;
         const g = allGroups.find((g) => g.id === gid)!;
-        return { groupId: g.id, groupName: g.name, classYear: g.classYear, subject: "" };
+        // Αν το τμήμα έχει ένα μόνο μάθημα, προεπιλέγεται.
+        const available = groupSubjects[g.id] ?? [];
+        return { groupId: g.id, groupName: g.name, classYear: g.classYear, subjects: available.length === 1 ? [...available] : [] };
       });
-      return { ...f, assignments: next };
+      return { ...f, groups: next };
     });
   }
 
-  function setAssignmentSubject(groupId: string, subject: string) {
+  function toggleGroupSubject(groupId: string, subject: string) {
     setForm((f) => ({
       ...f,
-      assignments: f.assignments.map((a) => (a.groupId === groupId ? { ...a, subject } : a)),
+      groups: f.groups.map((g) =>
+        g.groupId !== groupId
+          ? g
+          : { ...g, subjects: g.subjects.includes(subject) ? g.subjects.filter((s) => s !== subject) : [...g.subjects, subject] }
+      ),
     }));
+  }
+
+  // Μαθήματα του ίδιου του τμήματος (μαθητές + ημερολόγιο). Αν το τμήμα δεν έχει ακόμα
+  // τίποτα από τα δύο, πέφτουμε στα μαθήματα της τάξης. Τα ήδη επιλεγμένα κρατιούνται
+  // πάντα ορατά, ώστε μια παλιά ανάθεση να μπορεί να ξετσεκαριστεί.
+  function subjectOptions(g: GroupSelection): string[] {
+    const own = groupSubjects[g.groupId] ?? [];
+    const base = own.length > 0 ? own : g.classYear ? getAllSubjectsForClassYear(g.classYear) : FALLBACK_SUBJECTS;
+    return Array.from(new Set([...base, ...g.subjects]));
   }
 
   async function save() {
@@ -95,7 +127,13 @@ export default function StaffTeachersClient() {
       await fetch(url, {
         method: editId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, assignments: form.assignments.filter((a) => a.subject.trim()) }),
+        body: JSON.stringify({
+          fullName: form.fullName,
+          email: form.email,
+          phone: form.phone,
+          notes: form.notes,
+          assignments: form.groups.flatMap((g) => g.subjects.map((subject) => ({ groupId: g.groupId, subject }))),
+        }),
       });
       setShowForm(false);
       load();
@@ -138,7 +176,7 @@ export default function StaffTeachersClient() {
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {t.assignments.map((a) => (
-                        <span key={a.groupId} className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                        <span key={`${a.groupId}-${a.subject}`} className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
                           {a.groupName} · {a.subject}
                         </span>
                       ))}
@@ -217,25 +255,39 @@ export default function StaffTeachersClient() {
                       Επιλογή τμημάτων
                     </Button>
                   </div>
-                  {form.assignments.length === 0 ? (
+                  {form.groups.length === 0 ? (
                     <p className="text-xs text-gray-400">Κανένα τμήμα ακόμα.</p>
                   ) : (
-                    <div className="space-y-2">
-                      {form.assignments.map((a) => {
-                        const options = a.classYear ? getAllSubjectsForClassYear(a.classYear) : FALLBACK_SUBJECTS;
+                    <div className="space-y-3">
+                      {form.groups.map((g) => {
+                        const own = groupSubjects[g.groupId] ?? [];
                         return (
-                          <div key={a.groupId} className="flex items-center gap-2">
-                            <span className="text-xs text-gray-600 w-28 truncate shrink-0">{a.groupName}</span>
-                            <select
-                              className="flex-1 h-9 px-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              value={a.subject}
-                              onChange={(e) => setAssignmentSubject(a.groupId, e.target.value)}
-                            >
-                              <option value="">-- Μάθημα --</option>
-                              {options.map((s) => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
+                          <div key={g.groupId}>
+                            <p className="text-xs font-medium text-gray-700 mb-1">{g.groupName}</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {subjectOptions(g).map((s) => {
+                                const checked = g.subjects.includes(s);
+                                const stale = checked && own.length > 0 && !own.includes(s);
+                                return (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => toggleGroupSubject(g.groupId, s)}
+                                    title={stale ? "Το τμήμα δεν έχει αυτό το μάθημα — δεν μετράει ώρες" : undefined}
+                                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                                      stale
+                                        ? "bg-amber-50 text-amber-800 border-amber-300 line-through"
+                                        : checked
+                                        ? "bg-blue-600 text-white border-blue-600"
+                                        : "bg-white text-gray-600 border-gray-300 hover:border-blue-400"
+                                    }`}
+                                  >
+                                    {s}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {g.subjects.length === 0 && <p className="text-[11px] text-gray-400 mt-1">Επίλεξε μάθημα — χωρίς μάθημα η ανάθεση δεν αποθηκεύεται.</p>}
                           </div>
                         );
                       })}
@@ -256,7 +308,7 @@ export default function StaffTeachersClient() {
       {showGroupPicker && (
         <GroupPickerPopup
           groups={allGroups}
-          selected={form.assignments.map((a) => a.groupId)}
+          selected={form.groups.map((g) => g.groupId)}
           onChange={onGroupSelectionChange}
           onClose={() => setShowGroupPicker(false)}
         />
