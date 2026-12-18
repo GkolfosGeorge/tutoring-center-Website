@@ -66,3 +66,6 @@ dev.log
 /Κειμενα για προσθηκες-αλλαγες.txt
 /logos
 *.xlsx
+
+# private notes (real student names/usernames/passwords)
+/CLAUDE.local.md
