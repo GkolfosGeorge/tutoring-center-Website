@@ -96,6 +96,7 @@ export default async function GradesPage() {
       date: grade?.writtenDate ?? exam.examDate ?? null,
       themes: hasThemes ? themeValues : null,
       classStats: statsFor(examStatsMap[exam.id] ?? []),
+      files: { ekfoniseis: !!exam.ekfoniseisPath, lyseis: !!exam.lyseisPath },
     };
   });
 

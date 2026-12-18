@@ -14,6 +14,8 @@ export type GradeEntry = {
   date: string | null;
   themes: (number | null)[] | null;
   classStats: { count: number; min: number | null; max: number | null; avg: number | null };
+  // PDF εκφωνήσεων/λύσεων (μόνο για διαγωνίσματα του νέου συστήματος)
+  files?: { ekfoniseis: boolean; lyseis: boolean };
 };
 
 const TYPE_STYLE: Record<GradeEntry["typeCategory"], { border: string; label: string }> = {
@@ -123,6 +125,23 @@ export default function GradesClient({
                             )}
                           </div>
                         </div>
+
+                        {entry.files && (entry.files.ekfoniseis || entry.files.lyseis) && (
+                          <div className="flex gap-3 mt-1.5 flex-wrap text-[11px]">
+                            {entry.files.ekfoniseis && (
+                              <span className="inline-flex gap-1.5">
+                                <a href={`/api/exams/${entry.id}/file?type=ekfoniseis`} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-medium">Εκφωνήσεις</a>
+                                <a href={`/api/exams/${entry.id}/file?type=ekfoniseis&download=1`} className="text-gray-400 hover:text-gray-600" title="Λήψη">↓</a>
+                              </span>
+                            )}
+                            {entry.files.lyseis && (
+                              <span className="inline-flex gap-1.5">
+                                <a href={`/api/exams/${entry.id}/file?type=lyseis`} target="_blank" rel="noopener noreferrer" className="text-green-600 hover:underline font-medium">Λύσεις</a>
+                                <a href={`/api/exams/${entry.id}/file?type=lyseis&download=1`} className="text-gray-400 hover:text-gray-600" title="Λήψη">↓</a>
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         {entry.themes && (
                           <div className="flex gap-1 mt-1.5 flex-wrap">
