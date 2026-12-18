@@ -221,7 +221,7 @@
 - Prisma parameterized queries παντού (καμία raw SQL χωρίς λόγο)
 - Γενικός έλεγχος `npm run build` + access-control audit έγινε 2026-08-18 πριν την εισαγωγή πραγματικών δεδομένων: βρέθηκαν και διορθώθηκαν 2 προϋπάρχοντα bugs (`GET /api/files` και `GET /api/blog?admin=1` δεν έλεγχαν σωστά `role === ADMIN`, μόνο "logged in"/τίποτα). Δεν ήταν σχετικά με την αφαίρεση του ρόλου γραμματείας — προϋπήρχαν. Κάθε νέο API route κάτω από admin-only λειτουργία πρέπει να καλεί `checkAdmin()`/`checkStaff()`, ποτέ μόνο `if (!session)`.
 - Ρόλοι/δικαιώματα ελέγχονται σε κάθε API route, όχι μόνο στο UI
-- **Rate limiting στο login** (`src/lib/rateLimiter.ts`, ενσωματωμένο στο `authorize()` του `src/lib/auth.ts`): max 5 αποτυχημένες προσπάθειες ανά 15 λεπτά, ξεχωριστά ανά IP και ανά username (μπλοκάρει αν ξεπεραστεί το ένα από τα δύο). Απλό in-memory Map, χωρίς Redis — επαρκές γιατί η εφαρμογή τρέχει σαν ένα μόνιμο Node process σε ένα VPS, όχι πολλά instances/serverless. **Θα σταματήσει να δουλεύει σωστά αν στο μέλλον τρέξει σε πολλαπλά processes** (π.χ. PM2 cluster mode, ή scaling σε πολλά VPS) — τότε θα χρειαστεί shared store (Redis) γιατί κάθε process θα έχει το δικό του ξεχωριστό Map. Επίσης εξαρτάται από σωστό `X-Forwarded-For` header — αν η εφαρμογή μπει πίσω από reverse proxy (Nginx στο Hetzner), βεβαιώσου ότι το proxy υπερεγγράφει (δεν εμπιστεύεται τυφλά) αυτό το header από τον client.
+- **Rate limiting στο login: ΑΦΑΙΡΕΘΗΚΕ (2026-12-18, απόφαση χρήστη)** — γονείς/μαθητές κάνουν λάθη στον κωδικό και δεν πρέπει να κλειδώνεται κανείς. Ο κίνδυνος brute-force (οι κωδικοί ακολουθούν προβλέψιμο μοτίβο) αναγνωρίστηκε και έγινε αποδεκτός. Αν χρειαστεί ξανά: μαλακό όριο σε επίπεδο Nginx (`limit_req`) χωρίς κλείδωμα λογαριασμού.
 
 ## Git conventions
 - Commit messages στα Ελληνικά
@@ -233,7 +233,7 @@
 - [ ] Deployment στο Hetzner: όχι ακόμα live
 - [x] Seed κωδικός admin: αλλαγμένος από default τιμή
 - [x] Ρόλος ΓΡΑΜΜΑΤΕΙΑ: καταργήθηκε 2026-08-18, μόνο ADMIN/STUDENT πλέον
-- [x] Rate limiting στο login: ενεργό 2026-08-18 (βλ. "Κανόνες ασφάλειας")
+- [x] Rate limiting στο login: αφαιρέθηκε 2026-12-18 (βλ. "Κανόνες ασφάλειας")
 - [x] Backup στρατηγική: pg_dump→Google Drive πλήρως δοκιμασμένο 2026-08-18 (δικό μας OAuth client_id, όχι το shared του rclone), υπάρχει ήδη ένα πρώτο πραγματικό backup στο Drive. Neon PITR επιβεβαιωμένο: Free tier = 6 ώρες μόνο.
 - [ ] Backup: crontab στο Hetzner ΔΕΝ έχει μπει ακόμα (δεν είναι live) — εκκρεμεί όταν γίνει το deployment (βλ. "Backup στρατηγική" για ακριβή βήματα)
 - [x] Ακεραιότητα δεδομένων μετά τη μετάβαση SQLite→Postgres: επαληθεύτηκε 2026-08-18, καμία απώλεια/ανεξήγητη εγγραφή (βλ. "Database connection")
