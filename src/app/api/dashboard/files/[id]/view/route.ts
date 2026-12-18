@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { readFile } from "fs/promises";
-import { join } from "path";
+import { courseFilePath, mimeFor } from "@/lib/uploadStorage";
 import { EPAL_CLASSES } from "@/lib/subjects";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -27,13 +27,22 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     if (!entitled) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const diskPath = join(process.cwd(), "public", "uploads", file.fileName);
-  const buffer = await readFile(diskPath);
+  let buffer: Buffer;
+  try {
+    buffer = await readFile(courseFilePath(file.fileName));
+  } catch {
+    return NextResponse.json({ error: "Το αρχείο δεν βρέθηκε στον δίσκο" }, { status: 404 });
+  }
+
+  // Flip book = μόνο προβολή στον browser, ποτέ λήψη.
+  const wantsDownload = new URL(req.url).searchParams.get("download") === "1" && !file.isFlipbook;
+  const ext = file.fileName.includes(".") ? file.fileName.slice(file.fileName.lastIndexOf(".")) : "";
+  const downloadName = encodeURIComponent(`${file.title}${file.title.toLowerCase().endsWith(ext.toLowerCase()) ? "" : ext}`);
 
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": "inline",
+      "Content-Type": mimeFor(file.fileName),
+      "Content-Disposition": wantsDownload ? `attachment; filename*=UTF-8''${downloadName}` : "inline",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     },

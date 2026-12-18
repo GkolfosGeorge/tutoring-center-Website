@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeFile, mkdir } from "fs/promises";
+import { uploadRoot, EXAMS_SUBDIR } from "@/lib/uploadStorage";
 import { join } from "path";
 
 async function checkStaff() {
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Λείπουν υποχρεωτικά πεδία" }, { status: 400 });
   }
 
-  const uploadDir = join(process.cwd(), "public", "uploads", "exams");
+  const uploadDir = join(uploadRoot(), EXAMS_SUBDIR);
   await mkdir(uploadDir, { recursive: true });
 
   async function saveFile(file: File): Promise<string> {

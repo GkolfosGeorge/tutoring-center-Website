@@ -69,3 +69,6 @@ dev.log
 
 # private notes (real student names/usernames/passwords)
 /CLAUDE.local.md
+
+# ανεβασμένα αρχεία (εκτός public/, μόνο μέσω authenticated routes)
+/private-uploads/

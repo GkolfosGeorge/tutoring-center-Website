@@ -729,12 +729,12 @@ function ExamCard({ exam, expanded, detail, detailLoading, pendingGrades, saving
                   )}
                   <span className="text-xs text-gray-400">Κλίμακα: <strong>{detail.scale}</strong></span>
                   {detail.ekfoniseisPath && (
-                    <a href={detail.ekfoniseisPath} target="_blank" className="flex items-center gap-1 text-xs text-orange-600 hover:underline">
+                    <a href={`/api/exams/${detail.id}/file?type=ekfoniseis`} target="_blank" className="flex items-center gap-1 text-xs text-orange-600 hover:underline">
                       <FileText className="w-3.5 h-3.5" /> Εκφωνήσεις <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                   {detail.lyseisPath && (
-                    <a href={detail.lyseisPath} target="_blank" className="flex items-center gap-1 text-xs text-green-600 hover:underline">
+                    <a href={`/api/exams/${detail.id}/file?type=lyseis`} target="_blank" className="flex items-center gap-1 text-xs text-green-600 hover:underline">
                       <FileText className="w-3.5 h-3.5" /> Λύσεις <ExternalLink className="w-3 h-3" />
                     </a>
                   )}

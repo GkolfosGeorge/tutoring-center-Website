@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeFile, mkdir } from "fs/promises";
+import { uploadRoot, EXAMS_SUBDIR } from "@/lib/uploadStorage";
 import { join } from "path";
 
 async function checkStaff() {
@@ -85,7 +86,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const ekfoniseis = formData.get("ekfoniseis") as File | null;
   const lyseis = formData.get("lyseis") as File | null;
 
-  const uploadDir = join(process.cwd(), "public", "uploads", "exams");
+  const uploadDir = join(uploadRoot(), EXAMS_SUBDIR);
   await mkdir(uploadDir, { recursive: true });
 
   async function saveFile(file: File): Promise<string> {

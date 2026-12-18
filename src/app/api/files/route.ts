@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { writeFile, mkdir } from "fs/promises";
+import { writeFile, mkdir, unlink } from "fs/promises";
 import { join } from "path";
 import { FILE_CATEGORIES } from "@/lib/fileCategories";
+import { uploadRoot, courseFilePath } from "@/lib/uploadStorage";
 
 async function checkAdmin() {
   const session = await auth();
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
-  const uploadDir = join(process.cwd(), "public", "uploads");
+  const uploadDir = uploadRoot();
   await mkdir(uploadDir, { recursive: true });
 
   const fileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
@@ -72,6 +73,8 @@ export async function DELETE(req: NextRequest) {
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "No id" }, { status: 400 });
 
+  const existing = await prisma.courseFile.findUnique({ where: { id } });
   await prisma.courseFile.delete({ where: { id } });
+  if (existing) await unlink(courseFilePath(existing.fileName)).catch(() => {});
   return NextResponse.json({ success: true });
 }

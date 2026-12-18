@@ -244,7 +244,7 @@ export default function AdminFilesPage() {
                 </div>
                 <div className="flex items-center gap-2 ml-3 shrink-0">
                   {!f.isFlipbook && (
-                    <a href={`/uploads/${f.fileName}`} target="_blank" className="text-sm text-blue-600 hover:underline">
+                    <a href={`/api/dashboard/files/${f.id}/view`} target="_blank" className="text-sm text-blue-600 hover:underline">
                       Προβολή
                     </a>
                   )}
