@@ -1,7 +1,17 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { registerLoginAttempt, clearLoginAttempts } from "@/lib/rateLimiter";
+
+class RateLimitedSignin extends CredentialsSignin {
+  constructor(retryAfterSeconds: number) {
+    super();
+    // Ο κωδικός περνάει στο URL redirect (error=CredentialsSignin&code=...) και
+    // διαβάζεται client-side από το signIn() ώστε να δείξουμε πόσα λεπτά απομένουν.
+    this.code = `rate-limited-${Math.ceil(retryAfterSeconds / 60)}`;
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // Χωρίς αυτό, το NextAuth χρησιμοποιεί το σταθερό NEXTAUTH_URL (localhost)
@@ -20,6 +30,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) return null;
 
+        // Όριο ΜΟΝΟ ανά username (10 αποτυχίες / 15 λεπτά). Όχι ανά IP: γονείς/μαθητές
+        // στο ίδιο δίκτυο θα μοιράζονταν το όριο. Τα bots κόβονται από το Nginx.
+        const userKey = `user:${credentials.username}`;
+        const check = registerLoginAttempt(userKey);
+        if (check.blocked) throw new RateLimitedSignin(check.retryAfterSeconds);
+
         const user = await prisma.user.findUnique({
           where: { username: credentials.username as string },
           include: { studentProfile: true },
@@ -32,6 +48,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           user.password
         );
         if (!valid) return null;
+
+        // Επιτυχής σύνδεση: ο μετρητής μηδενίζει.
+        clearLoginAttempts(userKey);
 
         return {
           id: user.id,
