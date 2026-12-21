@@ -6,7 +6,7 @@
 - NextAuth v5 (auth)
 - Tailwind CSS + Framer Motion (styling/animations)
 - Recharts (γραφήματα)
-- Hosting: Hetzner VPS
+- Hosting: Papaki VPS (Ubuntu LTS) — οδηγίες deploy/backup/restore στο `DEPLOY.md` (όπου παρακάτω γράφει "Hetzner", ισχύει το Papaki)
 
 ## Database connection — γνωστά προβλήματα & λύσεις (ενημερώθηκε 2026-08-18)
 - Η env var λέγεται **`DATABASE_URL_SITE`**, ΟΧΙ `DATABASE_URL` — ο χρήστης έχει ένα system-level (Windows User) `DATABASE_URL` δεσμευμένο για άλλο project του (Python/psycopg2). Ποτέ μην ξαναονομάσεις σε `DATABASE_URL` απλό, θα συγκρουστεί σιωπηλά.

@@ -1,0 +1,3 @@
+# Scripts που τρέχουν σε Linux πρέπει να έχουν LF
+*.sh text eol=lf
+deploy/* text eol=lf
