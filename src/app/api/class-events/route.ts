@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { linkStudents, unlinkStudents } from "@/lib/sessionLinks";
 
 async function checkStaff() {
   const session = await auth();
@@ -12,49 +13,6 @@ async function checkStaff() {
 function utcDay(dateStr: string): Date {
   const d = new Date(dateStr);
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-}
-
-async function studentsInGroup(groupName: string, subjectFilter: string) {
-  const studentGroups = await prisma.studentGroup.findMany({
-    where: { group: { name: groupName } },
-    include: { student: { include: { enrollments: true } } },
-  });
-
-  return studentGroups
-    .filter(sg => {
-      if (!sg.subjects) return true;
-      try {
-        const subs: string[] = JSON.parse(sg.subjects);
-        return subs.length === 0 || subs.includes(subjectFilter);
-      } catch {
-        return true;
-      }
-    })
-    .map(sg => sg.student);
-}
-
-async function linkStudents(groupName: string, subject: string, date: Date) {
-  const students = await studentsInGroup(groupName, subject);
-  for (const student of students) {
-    for (const enrollment of student.enrollments.filter(e => e.subject === subject)) {
-      await prisma.sessionStatus.upsert({
-        where: { enrollmentId_date: { enrollmentId: enrollment.id, date } },
-        create: { enrollmentId: enrollment.id, date, held: true },
-        update: { held: true },
-      });
-    }
-  }
-}
-
-async function unlinkStudents(groupName: string, subject: string, date: Date) {
-  const students = await studentsInGroup(groupName, subject);
-  for (const student of students) {
-    for (const enrollment of student.enrollments.filter(e => e.subject === subject)) {
-      await prisma.sessionStatus.deleteMany({
-        where: { enrollmentId: enrollment.id, date },
-      });
-    }
-  }
 }
 
 export async function GET(req: NextRequest) {
@@ -110,20 +68,21 @@ export async function POST(req: NextRequest) {
 
   const recurrenceId = weeks > 1 ? crypto.randomUUID() : null;
 
-  const created = [];
+  const eventDates: Date[] = [];
   for (let w = 0; w < weeks; w++) {
     const base = new Date(date);
     base.setDate(base.getDate() + w * 7);
-    const eventDate = utcDay(
-      `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`
+    eventDates.push(
+      utcDay(`${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`)
     );
-
-    const event = await prisma.classEvent.create({
-      data: { groupName, subject, date: eventDate, startTime, endTime, classroom: classroom || null, recurrenceId, notes: notes || null },
-    });
-    created.push(event);
-    await linkStudents(groupName, subject, eventDate);
   }
+
+  const created = await prisma.classEvent.createManyAndReturn({
+    data: eventDates.map(eventDate => ({
+      groupName, subject, date: eventDate, startTime, endTime, classroom: classroom || null, recurrenceId, notes: notes || null,
+    })),
+  });
+  await linkStudents(prisma, groupName, subject, eventDates);
 
   if (isWeekly && groupId) {
     const firstDate = new Date(date);
@@ -135,6 +94,7 @@ export async function POST(req: NextRequest) {
       include: { student: { include: { enrollments: true } } },
     });
 
+    const enrollmentIds: string[] = [];
     for (const sg of studentGroups) {
       let studiesSubject = false;
       if (!sg.subjects) {
@@ -148,11 +108,13 @@ export async function POST(req: NextRequest) {
       if (!studiesSubject) continue;
 
       const enrollment = sg.student.enrollments.find(e => e.subject === subject);
-      if (!enrollment) continue;
+      if (enrollment) enrollmentIds.push(enrollment.id);
+    }
 
-      await prisma.weeklySlot.deleteMany({ where: { enrollmentId: enrollment.id, groupId } });
-      await prisma.weeklySlot.create({
-        data: { enrollmentId: enrollment.id, dayOfWeek: storedDay, startTime, endTime, groupId },
+    if (enrollmentIds.length > 0) {
+      await prisma.weeklySlot.deleteMany({ where: { enrollmentId: { in: enrollmentIds }, groupId } });
+      await prisma.weeklySlot.createMany({
+        data: enrollmentIds.map(enrollmentId => ({ enrollmentId, dayOfWeek: storedDay, startTime, endTime, groupId })),
       });
     }
   }
@@ -170,8 +132,16 @@ export async function DELETE(req: NextRequest) {
   if (recurrenceId) {
     // Delete all occurrences in the series
     const events = await prisma.classEvent.findMany({ where: { recurrenceId } });
+    // Μια σειρά έχει συνήθως ένα (τμήμα, μάθημα) — ομαδοποίηση για ένα query ανά ζεύγος.
+    const byClass = new Map<string, { groupName: string; subject: string; dates: Date[] }>();
     for (const ev of events) {
-      await unlinkStudents(ev.groupName, ev.subject, ev.date);
+      const key = JSON.stringify([ev.groupName, ev.subject]);
+      const entry = byClass.get(key) ?? { groupName: ev.groupName, subject: ev.subject, dates: [] };
+      entry.dates.push(ev.date);
+      byClass.set(key, entry);
+    }
+    for (const { groupName, subject, dates } of byClass.values()) {
+      await unlinkStudents(prisma, groupName, subject, dates);
     }
     await prisma.classEvent.deleteMany({ where: { recurrenceId } });
     return NextResponse.json({ success: true });
@@ -182,7 +152,7 @@ export async function DELETE(req: NextRequest) {
   const event = await prisma.classEvent.findUnique({ where: { id } });
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  await unlinkStudents(event.groupName, event.subject, event.date);
+  await unlinkStudents(prisma, event.groupName, event.subject, [event.date]);
   await prisma.classEvent.delete({ where: { id } });
 
   return NextResponse.json({ success: true });

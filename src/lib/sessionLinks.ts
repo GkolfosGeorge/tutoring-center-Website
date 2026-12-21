@@ -1,0 +1,44 @@
+import type { Prisma } from "@prisma/client";
+
+// Ομαδική δημιουργία/διαγραφή παρουσιών (SessionStatus). Λίγα queries ανεξάρτητα από το
+// πλήθος μαθητών/εβδομάδων: εκατοντάδες ταυτόχρονα queries εξαντλούν το connection pool
+// (3 συνδέσεις σε server με 1 CPU) και αποτυγχάνουν με P2024.
+type Db = Prisma.TransactionClient;
+
+async function enrollmentIdsInGroup(db: Db, groupName: string, subject: string): Promise<string[]> {
+  const studentGroups = await db.studentGroup.findMany({
+    where: { group: { name: groupName } },
+    include: { student: { include: { enrollments: true } } },
+  });
+
+  return studentGroups
+    .filter((sg) => {
+      if (!sg.subjects) return true;
+      try {
+        const subs: string[] = JSON.parse(sg.subjects);
+        return subs.length === 0 || subs.includes(subject);
+      } catch {
+        return true;
+      }
+    })
+    .flatMap((sg) => sg.student.enrollments.filter((e) => e.subject === subject).map((e) => e.id));
+}
+
+export async function linkStudents(db: Db, groupName: string, subject: string, dates: Date[]) {
+  const ids = await enrollmentIdsInGroup(db, groupName, subject);
+  if (ids.length === 0 || dates.length === 0) return;
+  await db.sessionStatus.createMany({
+    data: ids.flatMap((enrollmentId) => dates.map((date) => ({ enrollmentId, date, held: true }))),
+    skipDuplicates: true,
+  });
+  await db.sessionStatus.updateMany({
+    where: { enrollmentId: { in: ids }, date: { in: dates }, held: false },
+    data: { held: true },
+  });
+}
+
+export async function unlinkStudents(db: Db, groupName: string, subject: string, dates: Date[]) {
+  const ids = await enrollmentIdsInGroup(db, groupName, subject);
+  if (ids.length === 0 || dates.length === 0) return;
+  await db.sessionStatus.deleteMany({ where: { enrollmentId: { in: ids }, date: { in: dates } } });
+}

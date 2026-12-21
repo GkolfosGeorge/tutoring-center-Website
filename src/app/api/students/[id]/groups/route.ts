@@ -41,16 +41,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       ? new Set(JSON.parse(subjectsJson))
       : enrolledSubjects;
 
-    for (const event of futureEvents) {
-      if (!allowedSubjects.has(event.subject)) continue;
-      const enrollment = enrollments.find(e => e.subject === event.subject);
-      if (!enrollment) continue;
-      await prisma.sessionStatus.upsert({
-        where: { enrollmentId_date: { enrollmentId: enrollment.id, date: event.date } },
-        create: { enrollmentId: enrollment.id, date: event.date, held: true },
-        update: {},
+    const data = futureEvents
+      .filter(event => allowedSubjects.has(event.subject))
+      .flatMap(event => {
+        const enrollment = enrollments.find(e => e.subject === event.subject);
+        return enrollment ? [{ enrollmentId: enrollment.id, date: event.date, held: true }] : [];
       });
-    }
+    // Ένα query. skipDuplicates: υπάρχουσες παρουσίες μένουν ως έχουν, και δύο μαθήματα
+    // ίδιου αντικειμένου την ίδια μέρα δεν δίνουν σφάλμα μοναδικότητας.
+    if (data.length > 0) await prisma.sessionStatus.createMany({ data, skipDuplicates: true });
   }
 
   const full = await prisma.studentGroup.findUnique({
