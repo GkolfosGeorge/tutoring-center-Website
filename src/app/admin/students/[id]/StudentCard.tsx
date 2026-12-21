@@ -304,8 +304,9 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
 
   useEffect(() => { loadCalendar(); }, [loadCalendar]);
   useEffect(() => { loadGroupClassEvents(); }, [loadGroupClassEvents]);
+  // Φορτώνονται eager στο mount (παράλληλα με τα παραπάνω), όχι on-demand ανά κλικ καρτέλας,
+  // ώστε η εναλλαγή καρτέλας να μη χρειάζεται νέο network round-trip κάθε φορά.
   useEffect(() => {
-    if (activeTab !== "enrollments") return;
     if (studentGroups.length === 0) { setScheduleEvents([]); return; }
     setScheduleLoading(true);
     const names = studentGroups.map(sg => sg.group.name).join(",");
@@ -317,15 +318,14 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
       .then(r => r.json())
       .then(data => setScheduleEvents(Array.isArray(data) ? data : []))
       .finally(() => setScheduleLoading(false));
-  }, [activeTab, studentGroups]);
+  }, [studentGroups]);
   useEffect(() => {
-    if (activeTab !== "exams" && activeTab !== "summary") return;
     setExamsLoading(true);
     fetch(`/api/students/${initialProfile.id}/exams`)
       .then(r => r.json())
       .then(data => setStudentExams(Array.isArray(data) ? data : []))
       .finally(() => setExamsLoading(false));
-  }, [activeTab, initialProfile.id]);
+  }, [initialProfile.id]);
   useEffect(() => {
     fetch("/api/groups").then(r => r.json()).then(gs => setAllGroups(gs));
   }, []);
