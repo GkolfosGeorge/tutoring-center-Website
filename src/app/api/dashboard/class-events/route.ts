@@ -15,6 +15,13 @@ export async function GET(req: NextRequest) {
   const to = searchParams.get("to");
 
   const currentYear = await getCurrentYear();
+  const sy = await prisma.studentYear.findUnique({
+    where: { studentId_schoolYearId: { studentId: profileId, schoolYearId: currentYear.id } },
+    select: { endedAt: true },
+  });
+  // Μαθητής που διέκοψε δεν βλέπει νέο πρόγραμμα/ανακοινώσεις.
+  if (sy?.endedAt && sy.endedAt < new Date()) return NextResponse.json([]);
+
   const studentGroups = await prisma.studentGroup.findMany({
     where: { studentId: profileId, group: { schoolYearId: currentYear.id } },
     include: { group: true },

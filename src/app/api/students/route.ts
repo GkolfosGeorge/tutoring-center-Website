@@ -46,6 +46,8 @@ export async function GET(req: NextRequest) {
       ...s,
       classYear: years[0]?.classYear ?? s.classYear,
       direction: years[0] ? years[0].direction : s.direction,
+      endedAt: years[0]?.endedAt ?? null,
+      endReason: years[0]?.endReason ?? null,
     })),
   );
 }

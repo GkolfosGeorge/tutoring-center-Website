@@ -11,6 +11,13 @@ export async function GET() {
   if (!profileId) return NextResponse.json({ announcements: [], unseenCount: 0 });
 
   const currentYear = await getCurrentYear();
+  const sy = await prisma.studentYear.findUnique({
+    where: { studentId_schoolYearId: { studentId: profileId, schoolYearId: currentYear.id } },
+    select: { endedAt: true },
+  });
+  // Μαθητής που διέκοψε δεν βλέπει νέο πρόγραμμα/ανακοινώσεις.
+  if (sy?.endedAt && sy.endedAt < new Date()) return NextResponse.json({ announcements: [], unseenCount: 0 });
+
   const [profile, studentGroups] = await Promise.all([
     prisma.studentProfile.findUnique({ where: { id: profileId }, select: { lastSeenAnnouncementsAt: true } }),
     prisma.studentGroup.findMany({ where: { studentId: profileId, group: { schoolYearId: currentYear.id } }, select: { groupId: true } }),

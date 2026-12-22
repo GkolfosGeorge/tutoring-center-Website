@@ -37,6 +37,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     classYear: years[0]?.classYear ?? rest.classYear,
     direction: years[0] ? years[0].direction : rest.direction,
     inYear: years.length > 0,
+    endedAt: years[0]?.endedAt ?? null,
+    endReason: years[0]?.endReason ?? null,
   });
 }
 

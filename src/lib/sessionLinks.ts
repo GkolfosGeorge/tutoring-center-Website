@@ -5,10 +5,10 @@ import type { Prisma } from "@prisma/client";
 // (3 συνδέσεις σε server με 1 CPU) και αποτυγχάνουν με P2024.
 type Db = Prisma.TransactionClient;
 
-async function enrollmentIdsInGroup(db: Db, schoolYearId: string, groupName: string, subject: string): Promise<string[]> {
+async function enrollmentsInGroup(db: Db, schoolYearId: string, groupName: string, subject: string): Promise<{ id: string; endedAt: Date | null }[]> {
   const studentGroups = await db.studentGroup.findMany({
     where: { group: { name: groupName, schoolYearId } },
-    include: { student: { include: { enrollments: true } } },
+    include: { student: { include: { enrollments: true, years: { where: { schoolYearId }, select: { endedAt: true } } } } },
   });
 
   return studentGroups
@@ -21,14 +21,22 @@ async function enrollmentIdsInGroup(db: Db, schoolYearId: string, groupName: str
         return true;
       }
     })
-    .flatMap((sg) => sg.student.enrollments.filter((e) => e.subject === subject).map((e) => e.id));
+    .flatMap((sg) => sg.student.enrollments.filter((e) => e.subject === subject).map((e) => ({ id: e.id, endedAt: sg.student.years[0]?.endedAt ?? null })));
+}
+
+async function enrollmentIdsInGroup(db: Db, schoolYearId: string, groupName: string, subject: string): Promise<string[]> {
+  return (await enrollmentsInGroup(db, schoolYearId, groupName, subject)).map((e) => e.id);
 }
 
 export async function linkStudents(db: Db, schoolYearId: string, groupName: string, subject: string, dates: Date[]) {
-  const ids = await enrollmentIdsInGroup(db, schoolYearId, groupName, subject);
+  const enrollments = await enrollmentsInGroup(db, schoolYearId, groupName, subject);
+  const ids = enrollments.map((e) => e.id);
   if (ids.length === 0 || dates.length === 0) return;
   await db.sessionStatus.createMany({
-    data: ids.flatMap((enrollmentId) => dates.map((date) => ({ enrollmentId, date, held: true }))),
+    // Μαθητής που διέκοψε δεν παίρνει συνεδρίες μετά την ημερομηνία διακοπής.
+    data: enrollments.flatMap((e) =>
+      dates.filter((date) => !e.endedAt || date <= e.endedAt).map((date) => ({ enrollmentId: e.id, date, held: true })),
+    ),
     skipDuplicates: true,
   });
   await db.sessionStatus.updateMany({

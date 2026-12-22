@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import StudentSummary from "./StudentSummary";
 import AddToYearPanel from "./AddToYearPanel";
+import EnrollmentStatusPanel from "./EnrollmentStatusPanel";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -191,7 +192,7 @@ function localDateToUTC(date: Date): string {
   return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString();
 }
 
-export default function StudentCard({ profile: initialProfile, readOnly = false, inYear = true }: { profile: Profile; readOnly?: boolean; inYear?: boolean }) {
+export default function StudentCard({ profile: initialProfile, readOnly = false, inYear = true, endedAt = null, endReason = null }: { profile: Profile; readOnly?: boolean; inYear?: boolean; endedAt?: string | null; endReason?: string | null }) {
   // Παλιό (αρχειοθετημένο) έτος ή μαθητής εκτός έτους: καμία επεξεργασία.
   const locked = readOnly || !inYear;
   const [enrollments, setEnrollments] = useState<Enrollment[]>(initialProfile.enrollments);
@@ -562,6 +563,7 @@ export default function StudentCard({ profile: initialProfile, readOnly = false,
       {!readOnly && !inYear && (
         <AddToYearPanel studentId={initialProfile.id} yearName={initialProfile.schoolYear ?? ""} defaultClassYear={initialProfile.classYear} defaultDirection={initialProfile.direction} />
       )}
+      {inYear && <EnrollmentStatusPanel studentId={initialProfile.id} endedAt={endedAt} endReason={endReason} readOnly={readOnly} />}
       {/* Header */}
       <div className="flex items-center gap-4 mb-4">
         <Link href="/admin/students">

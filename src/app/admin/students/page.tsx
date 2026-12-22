@@ -17,6 +17,7 @@ type Student = {
   classYear: string;
   direction: string | null;
   schoolYear: string | null;
+  endedAt?: string | null;
   user: { id: string; name: string; username: string };
   groups: { id: string; groupId: string; group: { id: string; name: string } }[];
 };
@@ -261,7 +262,15 @@ export default function StudentsPage() {
   }
 
   async function handleDelete(id: string, name: string) {
-    if (!confirm(`Διαγραφή μαθητή "${name}";`)) return;
+    const typed = prompt(
+      `ΟΡΙΣΤΙΚΗ διαγραφή του μαθητή "${name}" από ΟΛΟ το σύστημα (όλα τα έτη, βαθμοί, απουσίες, στοιχεία).\n\n` +
+      `Αν ο μαθητής απλώς σταμάτησε, χρησιμοποίησε «Διακοπή φοίτησης» στην καρτέλα του — εκεί διατηρούνται τα δεδομένα.\n\n` +
+      `Για επιβεβαίωση πληκτρολόγησε το ονοματεπώνυμο:`,
+    );
+    if (typed === null || typed.trim() !== name.trim()) {
+      if (typed !== null) alert("Το όνομα δεν ταιριάζει — δεν έγινε διαγραφή.");
+      return;
+    }
     let res = await fetch(`/api/students/${id}`, { method: "DELETE" });
     if (res.status === 409) {
       const body = await res.json().catch(() => ({}));
@@ -650,7 +659,14 @@ function StudentRow({ student, onDelete, showClassYear }: {
   return (
     <div className="flex items-center justify-between gap-2 py-2 px-2 rounded-lg hover:bg-gray-50 border-b border-gray-50 last:border-0">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-900">{student.user.name}</p>
+        <p className="text-sm font-medium text-gray-900">
+          {student.user.name}
+          {student.endedAt && (
+            <span className="ml-2 text-[11px] font-normal text-red-600 bg-red-50 rounded-full px-2 py-0.5">
+              διέκοψε {new Date(student.endedAt).toLocaleDateString("el-GR", { timeZone: "UTC" })}
+            </span>
+          )}
+        </p>
         <p className="text-xs text-gray-400 flex items-center gap-2 flex-wrap mt-0.5">
           {showClassYear && <span>{student.classYear}{groupNames.length > 0 && ` · ${groupNames.join(", ")}`}</span>}
           <span className="flex items-center gap-1"><Key className="w-2.5 h-2.5" />{student.user.username}</span>

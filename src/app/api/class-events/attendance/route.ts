@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
       student: {
         include: {
           user: true,
-          enrollments: { where: { subject } },
+          enrollments: { where: { subject, schoolYearId: year.id } },
+          years: { where: { schoolYearId: year.id }, select: { endedAt: true } },
         },
       },
     },
@@ -59,6 +60,8 @@ export async function GET(req: NextRequest) {
     }
 
     if (sg.student.enrollments.length === 0) continue;
+    const endedAt = sg.student.years[0]?.endedAt;
+    if (endedAt && targetDate > endedAt) continue; // διέκοψε πριν από αυτή τη μέρα
     const enrollment = sg.student.enrollments[0];
 
     const sessionStatus = await prisma.sessionStatus.findUnique({

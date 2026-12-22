@@ -492,6 +492,9 @@ model StudentYear {
   schoolYearId String
   classYear    String
   direction    String?
+  // Διακοπή φοίτησης: μέχρι αυτή την ημερομηνία (συμπεριλαμβανομένης) ο μαθητής ήταν στο έτος.
+  endedAt      DateTime?
+  endReason    String?
   createdAt    DateTime       @default(now())
   student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   schoolYear   SchoolYear     @relation(fields: [schoolYearId], references: [id])

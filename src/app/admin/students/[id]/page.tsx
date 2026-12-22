@@ -32,5 +32,5 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
     schoolYear: year.name,
   };
 
-  return <StudentCard profile={yearProfile} readOnly={year.locked} inYear={inYear} />;
+  return <StudentCard profile={yearProfile} readOnly={year.locked} inYear={inYear} endedAt={years[0]?.endedAt?.toISOString() ?? null} endReason={years[0]?.endReason ?? null} />;
 }
