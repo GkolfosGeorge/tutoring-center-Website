@@ -56,11 +56,14 @@ model StudentProfile {
   groups                  StudentGroup[]
   user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments             SubjectEnrollment[]
+  years                   StudentYear[]
 }
 
 model SubjectEnrollment {
   id              String          @id @default(cuid())
   studentId       String
+  schoolYearId    String
+  schoolYear      SchoolYear      @relation(fields: [schoolYearId], references: [id])
   subject         String
   costPerHour     Float           @default(0)
   durationMinutes Int             @default(60)
@@ -68,6 +71,8 @@ model SubjectEnrollment {
   sessionStatuses SessionStatus[]
   student         StudentProfile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   slots           WeeklySlot[]
+
+  @@index([schoolYearId])
 }
 
 model WeeklySlot {
@@ -93,40 +98,52 @@ model SessionStatus {
 }
 
 model Grade {
-  id        String         @id @default(cuid())
-  studentId String
-  subject   String
-  examType  String
-  score     Float
-  maxScore  Float          @default(20)
-  date      DateTime
-  notes     String?
-  createdAt DateTime       @default(now())
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id           String         @id @default(cuid())
+  studentId    String
+  schoolYearId String
+  schoolYear   SchoolYear     @relation(fields: [schoolYearId], references: [id])
+  subject      String
+  examType     String
+  score        Float
+  maxScore     Float          @default(20)
+  date         DateTime
+  notes        String?
+  createdAt    DateTime       @default(now())
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolYearId])
 }
 
 model Absence {
-  id        String         @id @default(cuid())
-  studentId String
-  subject   String
-  date      DateTime
-  justified Boolean        @default(false)
-  notes     String?
-  createdAt DateTime       @default(now())
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id           String         @id @default(cuid())
+  studentId    String
+  schoolYearId String
+  schoolYear   SchoolYear     @relation(fields: [schoolYearId], references: [id])
+  subject      String
+  date         DateTime
+  justified    Boolean        @default(false)
+  notes        String?
+  createdAt    DateTime       @default(now())
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([schoolYearId])
 }
 
 model CourseFile {
-  id         String   @id @default(cuid())
-  title      String
-  subject    String
-  category   String? // "Σημειώσεις Μαθήματος" | "Λύσεις Ασκήσεων" | "Διαγωνίσματα" | "Τυπολόγιο" | "Επανάληψη" | "Θεωρία"
-  classYear  String?
-  isFlipbook Boolean  @default(false) // view-only in-browser flip book (no direct download link)
-  fileName   String
-  filePath   String
-  fileSize   Int
-  uploadedAt DateTime @default(now())
+  id           String     @id @default(cuid())
+  schoolYearId String
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id])
+  title        String
+  subject      String
+  category     String? // "Σημειώσεις Μαθήματος" | "Λύσεις Ασκήσεων" | "Διαγωνίσματα" | "Τυπολόγιο" | "Επανάληψη" | "Θεωρία"
+  classYear    String?
+  isFlipbook   Boolean    @default(false) // view-only in-browser flip book (no direct download link)
+  fileName     String
+  filePath     String
+  fileSize     Int
+  uploadedAt   DateTime   @default(now())
+
+  @@index([schoolYearId])
 }
 
 model BlogPost {
@@ -162,7 +179,9 @@ model SuccessStory {
 
 model Group {
   id                 String              @id @default(cuid())
-  name               String              @unique
+  schoolYearId       String
+  schoolYear         SchoolYear          @relation(fields: [schoolYearId], references: [id])
+  name               String
   classYear          String?
   createdAt          DateTime            @default(now())
   announcementGroups AnnouncementGroup[]
@@ -170,6 +189,9 @@ model Group {
   members            StudentGroup[]
   weeklySlots        WeeklySlot[]
   teacherAssignments TeacherAssignment[]
+
+  @@unique([schoolYearId, name])
+  @@index([schoolYearId])
 }
 
 model StudentGroup {
@@ -186,6 +208,8 @@ model StudentGroup {
 
 model Exam {
   id             String      @id @default(cuid())
+  schoolYearId   String
+  schoolYear     SchoolYear  @relation(fields: [schoolYearId], references: [id])
   title          String
   description    String?
   subject        String
@@ -199,6 +223,8 @@ model Exam {
   createdAt      DateTime    @default(now())
   grades         ExamGrade[]
   groups         ExamGroup[]
+
+  @@index([schoolYearId])
 }
 
 model ExamGroup {
@@ -234,7 +260,9 @@ model ExamGrade {
 // ένα αποθηκευμένο teacherId μπαγιατεύει (μάθημα καταχωρημένο πριν την
 // ανάθεση καθηγητή, ή ανάθεση που άλλαξε αργότερα) — βλ. CLAUDE.md.
 model ClassEvent {
-  id           String   @id @default(cuid())
+  id           String     @id @default(cuid())
+  schoolYearId String
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id])
   groupName    String
   subject      String
   date         DateTime
@@ -243,14 +271,20 @@ model ClassEvent {
   classroom    String? // "1" | "2" | "3" | "4"
   recurrenceId String?
   notes        String?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime   @default(now())
+
+  @@index([schoolYearId])
 }
 
 model Announcement {
-  id        String              @id @default(cuid())
-  message   String
-  createdAt DateTime            @default(now())
-  groups    AnnouncementGroup[]
+  id           String              @id @default(cuid())
+  schoolYearId String
+  schoolYear   SchoolYear          @relation(fields: [schoolYearId], references: [id])
+  message      String
+  createdAt    DateTime            @default(now())
+  groups       AnnouncementGroup[]
+
+  @@index([schoolYearId])
 }
 
 model AnnouncementGroup {
@@ -357,10 +391,12 @@ model Question {
 // Μία υποβολή ερωτηματολογίου — ΑΝΩΝΥΜΗ: μόνο η τάξη αποθηκεύεται
 // (server-side, από το classYear του μαθητή). Κανένα foreign key προς User.
 model EvaluationSubmission {
-  id          String    @id @default(cuid())
-  classYear   ClassYear
-  studentName String?
-  submittedAt DateTime  @default(now())
+  id           String     @id @default(cuid())
+  schoolYearId String
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id])
+  classYear    ClassYear
+  studentName  String?
+  submittedAt  DateTime   @default(now())
 
   selfComment        String?
   institutionComment String?
@@ -372,6 +408,7 @@ model EvaluationSubmission {
 
   @@index([classYear])
   @@index([submittedAt])
+  @@index([schoolYearId])
 }
 
 model TeacherAnswer {
@@ -420,4 +457,45 @@ model PortalAnswer {
   value        Int
 
   @@index([submissionId])
+}
+
+// ============================================================
+// Εκπαιδευτικά έτη
+// ============================================================
+
+// Ένα εκπαιδευτικό έτος (π.χ. "2026-2027"). Μόνο το τρέχον (isCurrent) είναι
+// επεξεργάσιμο — τα παλιά είναι read-only, ακόμα και για τον admin.
+model SchoolYear {
+  id        String   @id @default(cuid())
+  name      String   @unique // "2026-2027"
+  startYear Int      @unique // 2026
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  studentYears          StudentYear[]
+  enrollments           SubjectEnrollment[]
+  grades                Grade[]
+  absences              Absence[]
+  courseFiles           CourseFile[]
+  groups                Group[]
+  exams                 Exam[]
+  classEvents           ClassEvent[]
+  announcements         Announcement[]
+  evaluationSubmissions EvaluationSubmission[]
+}
+
+// Η συμμετοχή ενός μαθητή σε ένα έτος, με την τάξη/κατεύθυνση ΤΟΥ έτους.
+// Τα προσωπικά στοιχεία μένουν στο StudentProfile και δεν αλλάζουν ανά έτος.
+model StudentYear {
+  id           String         @id @default(cuid())
+  studentId    String
+  schoolYearId String
+  classYear    String
+  direction    String?
+  createdAt    DateTime       @default(now())
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schoolYear   SchoolYear     @relation(fields: [schoolYearId], references: [id])
+
+  @@unique([studentId, schoolYearId])
+  @@index([schoolYearId])
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { writeFile, mkdir } from "fs/promises";
 import { uploadRoot, EXAMS_SUBDIR } from "@/lib/uploadStorage";
 import { join } from "path";
@@ -67,6 +68,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
   const { id } = await params;
 
   const existing = await prisma.exam.findUnique({ where: { id } });
@@ -127,6 +130,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
   const { id } = await params;
   await prisma.exam.delete({ where: { id } });
   return NextResponse.json({ success: true });

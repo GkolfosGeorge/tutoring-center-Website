@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 import GradesClient, { type GradeEntry } from "./GradesClient";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +41,12 @@ export default async function GradesPage() {
     );
   }
 
+  const currentYear = await getCurrentYear();
   const [studentGroups, subjectEnrollments, legacyGrades, allLegacyGrades] = await Promise.all([
-    prisma.studentGroup.findMany({ where: { studentId: profileId }, select: { groupId: true } }),
-    prisma.subjectEnrollment.findMany({ where: { studentId: profileId }, select: { subject: true } }),
-    prisma.grade.findMany({ where: { studentId: profileId }, orderBy: { date: "desc" } }),
-    prisma.grade.findMany({ select: { subject: true, examType: true, score: true, maxScore: true, date: true } }),
+    prisma.studentGroup.findMany({ where: { studentId: profileId, group: { schoolYearId: currentYear.id } }, select: { groupId: true } }),
+    prisma.subjectEnrollment.findMany({ where: { studentId: profileId, schoolYearId: currentYear.id }, select: { subject: true } }),
+    prisma.grade.findMany({ where: { studentId: profileId, schoolYearId: currentYear.id }, orderBy: { date: "desc" } }),
+    prisma.grade.findMany({ where: { schoolYearId: currentYear.id }, select: { subject: true, examType: true, score: true, maxScore: true, date: true } }),
   ]);
 
   const groupIds = studentGroups.map((g) => g.groupId);

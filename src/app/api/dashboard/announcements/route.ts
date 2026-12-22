@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 
 export async function GET() {
   const session = await auth();
@@ -9,9 +10,10 @@ export async function GET() {
   const profileId = (session.user as any).studentProfileId;
   if (!profileId) return NextResponse.json({ announcements: [], unseenCount: 0 });
 
+  const currentYear = await getCurrentYear();
   const [profile, studentGroups] = await Promise.all([
     prisma.studentProfile.findUnique({ where: { id: profileId }, select: { lastSeenAnnouncementsAt: true } }),
-    prisma.studentGroup.findMany({ where: { studentId: profileId }, select: { groupId: true } }),
+    prisma.studentGroup.findMany({ where: { studentId: profileId, group: { schoolYearId: currentYear.id } }, select: { groupId: true } }),
   ]);
 
   const groupIds = studentGroups.map((g) => g.groupId);

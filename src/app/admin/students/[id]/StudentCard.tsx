@@ -8,6 +8,7 @@ import {
   User, ChevronDown, Save, ClipboardList, FileText, GraduationCap, CheckCircle2, Printer,
 } from "lucide-react";
 import StudentSummary from "./StudentSummary";
+import AddToYearPanel from "./AddToYearPanel";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -190,7 +191,9 @@ function localDateToUTC(date: Date): string {
   return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())).toISOString();
 }
 
-export default function StudentCard({ profile: initialProfile }: { profile: Profile }) {
+export default function StudentCard({ profile: initialProfile, readOnly = false, inYear = true }: { profile: Profile; readOnly?: boolean; inYear?: boolean }) {
+  // Παλιό (αρχειοθετημένο) έτος ή μαθητής εκτός έτους: καμία επεξεργασία.
+  const locked = readOnly || !inYear;
   const [enrollments, setEnrollments] = useState<Enrollment[]>(initialProfile.enrollments);
   const [studentGroups, setStudentGroups] = useState<StudentGroup[]>(initialProfile.groups);
   const [allGroups, setAllGroups] = useState<{ id: string; name: string }[]>([]);
@@ -551,6 +554,14 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
 
   return (
     <div>
+      {readOnly && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Αρχειοθετημένο έτος ({initialProfile.schoolYear}) — μόνο για ανάγνωση. Για αλλαγές επίλεξε το τρέχον έτος από το μενού.
+        </div>
+      )}
+      {!readOnly && !inYear && (
+        <AddToYearPanel studentId={initialProfile.id} yearName={initialProfile.schoolYear ?? ""} defaultClassYear={initialProfile.classYear} defaultDirection={initialProfile.direction} />
+      )}
       {/* Header */}
       <div className="flex items-center gap-4 mb-4">
         <Link href="/admin/students">
@@ -569,9 +580,11 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                   {subList.length > 0 && (
                     <span className="text-purple-400 font-normal"> · {subList.join(", ")}</span>
                   )}
-                  <button onClick={() => removeFromGroup(sg.groupId)} className="opacity-0 group-hover:opacity-100 hover:text-red-600 transition-opacity ml-0.5">
-                    <X className="w-3 h-3" />
-                  </button>
+                  {!locked && (
+                    <button onClick={() => removeFromGroup(sg.groupId)} className="opacity-0 group-hover:opacity-100 hover:text-red-600 transition-opacity ml-0.5">
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </span>
               );
             })}
@@ -582,7 +595,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
             {" · "}<span className="font-mono text-xs">{initialProfile.user.username}</span>
           </p>
           {/* Add to group inline */}
-          <div className="mt-1" style={{ maxWidth: 320 }}>
+          {!locked && (<div className="mt-1" style={{ maxWidth: 320 }}>
             <div className="relative">
               <input
                 type="text"
@@ -651,7 +664,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                 </div>
               </div>
             )}
-          </div>
+          </div>)}
         </div>
         <Button variant="outline" size="sm" onClick={handlePrintProfile} className="gap-1.5 flex-shrink-0">
           <Printer className="w-4 h-4" /> Εκτύπωση Καρτέλας
@@ -695,8 +708,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
                       )}
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">Σχολική Χρονιά</label>
-                        <Input value={df.schoolYear} onChange={e => setDf(p => ({ ...p, schoolYear: e.target.value }))}
-                          placeholder="π.χ. 2025-2026" className="h-9" />
+                        <Input value={df.schoolYear} disabled className="h-9 bg-gray-50" title="Ορίζεται από το εκπαιδευτικό έτος" />
                       </div>
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">Username</label>
@@ -854,6 +866,7 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
         ))}
       </div>
 
+      <fieldset disabled={locked} className="min-w-0 border-0 p-0 m-0">
       {/* ═══════════════ TAB: CALENDAR ═══════════════ */}
       {activeTab === "calendar" && (
         <div>
@@ -1365,6 +1378,8 @@ export default function StudentCard({ profile: initialProfile }: { profile: Prof
           </Card>
         </div>
       )}
+
+      </fieldset>
 
       {/* ═══════════════ TAB: SUMMARY ═══════════════ */}
       {activeTab === "summary" && (

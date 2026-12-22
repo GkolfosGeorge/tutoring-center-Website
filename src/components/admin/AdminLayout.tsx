@@ -12,6 +12,7 @@ import {
 import { signOut } from "next-auth/react";
 import Footer from "@/components/layout/Footer";
 import AnnouncementsModal from "./AnnouncementsModal";
+import YearSwitcher, { ArchivedYearGuard, type YearOption } from "./YearSwitcher";
 
 const ANNOUNCEMENTS_ITEM = { href: null, label: "Ανακοινώσεις", icon: Megaphone };
 
@@ -32,10 +33,18 @@ export default function AdminLayout({
   children,
   userName,
   role,
+  years,
+  selectedYearId,
+  selectedYearName,
+  yearLocked,
 }: {
   children: React.ReactNode;
   userName: string;
   role: string;
+  years: YearOption[];
+  selectedYearId: string;
+  selectedYearName: string;
+  yearLocked: boolean;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
@@ -114,6 +123,7 @@ export default function AdminLayout({
             <Menu className="w-6 h-6" />
           </button>
           <h2 className="font-semibold text-gray-900">Panel Διαχείρισης</h2>
+          <YearSwitcher years={years} selectedId={selectedYearId} />
         </header>
 
         <motion.main
@@ -121,6 +131,7 @@ export default function AdminLayout({
           animate={{ opacity: 1, y: 0 }}
           className="flex-1 p-4 lg:p-8"
         >
+          {yearLocked && <ArchivedYearGuard yearName={selectedYearName} />}
           {children}
         </motion.main>
 

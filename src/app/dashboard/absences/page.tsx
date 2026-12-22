@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
@@ -15,8 +16,9 @@ export default async function AbsencesPage() {
   const profileId = (session.user as any).studentProfileId;
   if (!profileId) return <div className="text-gray-400 text-center py-20">Δεν βρέθηκε προφίλ.</div>;
 
+  const currentYear = await getCurrentYear();
   const absences = await prisma.absence.findMany({
-    where: { studentId: profileId },
+    where: { studentId: profileId, schoolYearId: currentYear.id },
     orderBy: { date: "desc" },
   });
 

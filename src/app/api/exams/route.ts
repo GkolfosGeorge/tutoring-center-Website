@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { writeFile, mkdir } from "fs/promises";
 import { uploadRoot, EXAMS_SUBDIR } from "@/lib/uploadStorage";
 import { join } from "path";
@@ -14,8 +15,10 @@ async function checkStaff() {
 
 export async function GET() {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const exams = await prisma.exam.findMany({
+    where: { schoolYearId: year.id },
     orderBy: { createdAt: "desc" },
     include: {
       groups: { include: { group: { select: { id: true, name: true } } } },
@@ -28,6 +31,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const formData = await req.formData();
   const title = formData.get("title") as string;
@@ -62,6 +67,7 @@ export async function POST(req: NextRequest) {
 
   const exam = await prisma.exam.create({
     data: {
+      schoolYearId: w.year.id,
       title: title.trim(),
       description,
       subject: subject.trim(),

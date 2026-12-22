@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { hoursForEvents, monthRange, currentMonthStr, getEventsForAssignments } from "@/lib/teachingHours";
 
 async function checkAdmin() {
@@ -11,6 +12,7 @@ async function checkAdmin() {
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const { id } = await params;
   const month = req.nextUrl.searchParams.get("month") || currentMonthStr();
@@ -18,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const teacher = await prisma.staffTeacher.findUnique({
     where: { id },
-    include: { assignments: { include: { group: true } } },
+    include: { assignments: { where: { group: { schoolYearId: year.id } }, include: { group: true } } },
   });
   if (!teacher) return NextResponse.json({ error: "Δεν βρέθηκε" }, { status: 404 });
 
@@ -29,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     subject: a.subject,
   }));
 
-  const events = await getEventsForAssignments(assignments, range);
+  const events = await getEventsForAssignments(assignments, range, year.id);
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -57,6 +59,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { id } = await params;
   const body = await req.json();
@@ -75,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const cleanAssignments: { groupId: string; subject: string }[] = body.assignments
         .filter((a: any) => a?.groupId && a?.subject?.trim())
         .map((a: any) => ({ groupId: a.groupId, subject: a.subject.trim() }));
-      await tx.teacherAssignment.deleteMany({ where: { teacherId: id } });
+      await tx.teacherAssignment.deleteMany({ where: { teacherId: id, group: { schoolYearId: w.year.id } } });
       if (cleanAssignments.length > 0) {
         await tx.teacherAssignment.createMany({
           data: cleanAssignments.map((a) => ({ teacherId: id, groupId: a.groupId, subject: a.subject })),
@@ -86,13 +90,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const teacher = await prisma.staffTeacher.findUnique({
     where: { id },
-    include: { assignments: { include: { group: true } } },
+    include: { assignments: { where: { group: { schoolYearId: w.year.id } }, include: { group: true } } },
   });
   return NextResponse.json(teacher);
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { id } = await params;
   await prisma.staffTeacher.delete({ where: { id } });

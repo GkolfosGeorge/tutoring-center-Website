@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { writeFile, mkdir, unlink } from "fs/promises";
 import { join } from "path";
 import { FILE_CATEGORIES } from "@/lib/fileCategories";
@@ -14,13 +15,16 @@ async function checkAdmin() {
 
 export async function GET() {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
-  const files = await prisma.courseFile.findMany({ orderBy: { uploadedAt: "desc" } });
+  const files = await prisma.courseFile.findMany({ where: { schoolYearId: year.id }, orderBy: { uploadedAt: "desc" } });
   return NextResponse.json(files);
 }
 
 export async function POST(req: NextRequest) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const formData = await req.formData();
   const file = formData.get("file") as File;
@@ -52,6 +56,7 @@ export async function POST(req: NextRequest) {
 
   const record = await prisma.courseFile.create({
     data: {
+      schoolYearId: w.year.id,
       title,
       subject,
       category,
@@ -68,6 +73,8 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");

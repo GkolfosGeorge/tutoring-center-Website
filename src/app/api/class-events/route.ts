@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { linkStudents, unlinkStudents } from "@/lib/sessionLinks";
 
 async function checkStaff() {
@@ -17,6 +18,7 @@ function utcDay(dateStr: string): Date {
 
 export async function GET(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const { searchParams } = new URL(req.url);
   const month = searchParams.get("month");
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
   const to = searchParams.get("to");
   const groups = searchParams.get("groups");
 
-  let where: any = {};
+  const where: any = { schoolYearId: year.id };
   if (from && to) {
     where.date = {
       gte: new Date(from + "T00:00:00.000Z"),
@@ -52,6 +54,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { groupName, groupId, subject, date, startTime, endTime, classroom, repeatWeeks, repeatUntil, notes, isWeekly } = await req.json();
 
@@ -79,10 +83,10 @@ export async function POST(req: NextRequest) {
 
   const created = await prisma.classEvent.createManyAndReturn({
     data: eventDates.map(eventDate => ({
-      groupName, subject, date: eventDate, startTime, endTime, classroom: classroom || null, recurrenceId, notes: notes || null,
+      schoolYearId: w.year.id, groupName, subject, date: eventDate, startTime, endTime, classroom: classroom || null, recurrenceId, notes: notes || null,
     })),
   });
-  await linkStudents(prisma, groupName, subject, eventDates);
+  await linkStudents(prisma, w.year.id, groupName, subject, eventDates);
 
   if (isWeekly && groupId) {
     const firstDate = new Date(date);
@@ -91,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     const studentGroups = await prisma.studentGroup.findMany({
       where: { groupId },
-      include: { student: { include: { enrollments: true } } },
+      include: { student: { include: { enrollments: { where: { schoolYearId: w.year.id } } } } },
     });
 
     const enrollmentIds: string[] = [];
@@ -124,6 +128,8 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -141,7 +147,7 @@ export async function DELETE(req: NextRequest) {
       byClass.set(key, entry);
     }
     for (const { groupName, subject, dates } of byClass.values()) {
-      await unlinkStudents(prisma, groupName, subject, dates);
+      await unlinkStudents(prisma, w.year.id, groupName, subject, dates);
     }
     await prisma.classEvent.deleteMany({ where: { recurrenceId } });
     return NextResponse.json({ success: true });
@@ -152,7 +158,7 @@ export async function DELETE(req: NextRequest) {
   const event = await prisma.classEvent.findUnique({ where: { id } });
   if (!event) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  await unlinkStudents(prisma, event.groupName, event.subject, [event.date]);
+  await unlinkStudents(prisma, w.year.id, event.groupName, event.subject, [event.date]);
   await prisma.classEvent.delete({ where: { id } });
 
   return NextResponse.json({ success: true });

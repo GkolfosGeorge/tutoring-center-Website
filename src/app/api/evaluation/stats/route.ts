@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { ClassYear } from "@prisma/client";
 import { CLASS_YEAR_LABELS } from "@/lib/evaluationClassYear";
 
@@ -17,6 +18,7 @@ function average(values: number[]): number | null {
 
 export async function GET(req: NextRequest) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const classYearParam = req.nextUrl.searchParams.get("classYear");
   if (!classYearParam || !Object.values(ClassYear).includes(classYearParam as ClassYear)) {
@@ -25,9 +27,9 @@ export async function GET(req: NextRequest) {
   const classYear = classYearParam as ClassYear;
 
   const [gradeCountsRaw, teacherAnswers, institutionSet, portalSet, submissions] = await Promise.all([
-    prisma.evaluationSubmission.groupBy({ by: ["classYear"], _count: { _all: true } }),
+    prisma.evaluationSubmission.groupBy({ by: ["classYear"], where: { schoolYearId: year.id }, _count: { _all: true } }),
     prisma.teacherAnswer.findMany({
-      where: { submission: { classYear } },
+      where: { submission: { classYear, schoolYearId: year.id } },
       include: {
         teacher: { include: { assignments: { select: { subject: true }, distinct: ["subject"] } } },
         question: true,
@@ -42,7 +44,7 @@ export async function GET(req: NextRequest) {
       include: { questions: { orderBy: { order: "asc" } } },
     }),
     prisma.evaluationSubmission.findMany({
-      where: { classYear },
+      where: { classYear, schoolYearId: year.id },
       select: {
         selfComment: true,
         institutionComment: true,

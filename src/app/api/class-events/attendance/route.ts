@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -12,6 +13,7 @@ async function checkStaff() {
 // GET /api/class-events/attendance?groupName=X&subject=Y&date=YYYY-MM-DD
 export async function GET(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const { searchParams } = new URL(req.url);
   const groupName = searchParams.get("groupName");
@@ -22,7 +24,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Missing params" }, { status: 400 });
   }
 
-  const group = await prisma.group.findUnique({ where: { name: groupName } });
+  const group = await prisma.group.findUnique({ where: { schoolYearId_name: { schoolYearId: year.id, name: groupName } } });
   if (!group) return NextResponse.json([]);
 
   const studentGroups = await prisma.studentGroup.findMany({

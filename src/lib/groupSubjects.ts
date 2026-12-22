@@ -5,13 +5,13 @@ import { prisma } from "@/lib/prisma";
 // καταχωρημένο στο ημερολόγιο (ClassEvent) για το τμήμα. Χρησιμοποιείται από το
 // Ημερολόγιο και από τις αναθέσεις καθηγητών, ώστε να ταιριάζουν ακριβώς με το
 // ClassEvent.subject που μετράει τις ώρες (βλ. teachingHours.ts).
-export async function getSubjectsByGroup(groupIds?: string[]): Promise<Map<string, string[]>> {
+export async function getSubjectsByGroup(groupIds: string[] | undefined, schoolYearId: string): Promise<Map<string, string[]>> {
   const groups = await prisma.group.findMany({
-    where: groupIds ? { id: { in: groupIds } } : undefined,
+    where: { schoolYearId, ...(groupIds ? { id: { in: groupIds } } : {}) },
     include: { members: { include: { student: { include: { enrollments: { select: { subject: true } } } } } } },
   });
   const events = await prisma.classEvent.findMany({
-    where: { groupName: { in: groups.map((g) => g.name) } },
+    where: { schoolYearId, groupName: { in: groups.map((g) => g.name) } },
     select: { groupName: true, subject: true },
     distinct: ["groupName", "subject"],
   });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -12,6 +13,8 @@ async function checkStaff() {
 // POST: add student to a group, optionally with specific subjects
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
   const { id: studentId } = await params;
   const { groupId, subjects } = await req.json();
 
@@ -33,9 +36,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (group) {
     const now = new Date();
     const futureEvents = await prisma.classEvent.findMany({
-      where: { groupName: group.name, date: { gte: now } },
+      where: { schoolYearId: w.year.id, groupName: group.name, date: { gte: now } },
     });
-    const enrollments = await prisma.subjectEnrollment.findMany({ where: { studentId } });
+    const enrollments = await prisma.subjectEnrollment.findMany({ where: { studentId, schoolYearId: w.year.id } });
     const enrolledSubjects = new Set(enrollments.map(e => e.subject));
     const allowedSubjects: Set<string> = subjectsJson
       ? new Set(JSON.parse(subjectsJson))
@@ -62,6 +65,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 // PUT: update the subjects for an existing student-group membership
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
   const { id: studentId } = await params;
   const { groupId, subjects } = await req.json();
 
@@ -80,6 +85,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 // DELETE: remove student from a group by groupId query param
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
   const { id: studentId } = await params;
   const { searchParams } = new URL(req.url);
   const groupId = searchParams.get("groupId");

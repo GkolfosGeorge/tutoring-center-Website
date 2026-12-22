@@ -5,11 +5,13 @@ import { prisma } from "@/lib/prisma";
 // ποτέ, ανεξάρτητα από τη σειρά καταχώρησης μαθήματος/ανάθεσης (βλ. schema.prisma).
 export async function getEventsForAssignments(
   assignments: { groupName: string; subject: string }[],
-  range: { gte: Date; lt: Date }
+  range: { gte: Date; lt: Date },
+  schoolYearId: string
 ) {
   if (assignments.length === 0) return [];
   return prisma.classEvent.findMany({
     where: {
+      schoolYearId,
       date: range,
       OR: assignments.map((a) => ({ groupName: a.groupName, subject: a.subject })),
     },

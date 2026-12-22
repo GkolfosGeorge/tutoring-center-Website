@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 import { readFile } from "fs/promises";
 import { courseFilePath, mimeFor } from "@/lib/uploadStorage";
 import { EPAL_CLASSES } from "@/lib/subjects";
@@ -19,9 +20,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const profile = profileId
       ? await prisma.studentProfile.findUnique({ where: { id: profileId }, include: { enrollments: true } })
       : null;
-    const enrolledSubjects = profile?.enrollments.map((e) => e.subject) ?? [];
+    const currentYear = await getCurrentYear();
+    const enrolledSubjects = profile?.enrollments.filter((e) => e.schoolYearId === currentYear.id).map((e) => e.subject) ?? [];
     const isEpal = !!profile?.classYear && EPAL_CLASSES.includes(profile.classYear);
     const entitled =
+      file.schoolYearId === currentYear.id &&
       enrolledSubjects.includes(file.subject) &&
       (file.classYear === null || file.classYear === profile?.classYear || (isEpal && file.classYear === "ΕΠΑΛ"));
     if (!entitled) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

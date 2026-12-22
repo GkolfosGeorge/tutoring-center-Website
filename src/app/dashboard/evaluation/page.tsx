@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 import { getTeachersForStudent } from "@/lib/evaluationTeachers";
 import EvaluationFormClient from "./EvaluationFormClient";
 
@@ -19,8 +20,9 @@ export default async function EvaluationPage() {
     );
   }
 
+  const currentYear = await getCurrentYear();
   const [teachers, questionSets] = await Promise.all([
-    getTeachersForStudent(profileId),
+    getTeachersForStudent(profileId, currentYear.id),
     prisma.questionSet.findMany({
       where: { isActive: true, category: { in: ["TEACHER", "SELF", "INSTITUTION", "PORTAL"] } },
       include: { questions: { orderBy: { order: "asc" }, select: { id: true, text: true } } },

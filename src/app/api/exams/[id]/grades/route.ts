@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -11,6 +12,8 @@ async function checkStaff() {
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { id: examId } = await params;
   const { studentId, theme1, theme2, theme3, theme4, totalScore, absent, writtenDate } = await req.json();

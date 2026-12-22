@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -10,18 +11,43 @@ async function checkStaff() {
   return role === "ADMIN";
 }
 
-export async function GET() {
+// GET /api/students            → μαθητές που συμμετέχουν στο επιλεγμένο έτος (με την τάξη/κατεύθυνση ΤΟΥ έτους)
+// GET /api/students?available=1 → μαθητές που ΔΕΝ συμμετέχουν στο έτος (για επαναπροσθήκη παλιών μαθητών)
+export async function GET(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
+
+  if (req.nextUrl.searchParams.get("available")) {
+    const available = await prisma.studentProfile.findMany({
+      where: { years: { none: { schoolYearId: year.id } } },
+      select: {
+        id: true, classYear: true, direction: true,
+        user: { select: { name: true } },
+        years: { orderBy: { schoolYear: { startYear: "desc" } }, take: 1, select: { classYear: true, schoolYear: { select: { name: true } } } },
+      },
+      orderBy: { user: { name: "asc" } },
+    });
+    return NextResponse.json(available);
+  }
 
   const students = await prisma.studentProfile.findMany({
+    where: { years: { some: { schoolYearId: year.id } } },
     include: {
       user: true,
-      groups: { include: { group: true } },
+      groups: { where: { group: { schoolYearId: year.id } }, include: { group: true } },
+      years: { where: { schoolYearId: year.id } },
     },
     orderBy: { user: { name: "asc" } },
   });
 
-  return NextResponse.json(students);
+  // Η τάξη/κατεύθυνση είναι ιδιότητα του έτους, όχι του μαθητή.
+  return NextResponse.json(
+    students.map(({ years, ...s }) => ({
+      ...s,
+      classYear: years[0]?.classYear ?? s.classYear,
+      direction: years[0] ? years[0].direction : s.direction,
+    })),
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -29,10 +55,12 @@ export async function POST(req: NextRequest) {
   if (!session || (session.user as any).role !== "ADMIN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const {
     name, username, password, classYear, direction,
-    groupIds, schoolYear, firstName, lastName, phone, email,
+    groupIds, firstName, lastName, phone, email,
     fatherName, fatherPhone, motherName, motherPhone, primaryContact,
     parentEmail, address, comments, afm, afmOwner, doy,
   } = await req.json();
@@ -52,7 +80,8 @@ export async function POST(req: NextRequest) {
       studentProfile: {
         create: {
           classYear, direction: direction || null,
-          schoolYear: schoolYear || null,
+          schoolYear: w.year.name,
+          years: { create: { schoolYearId: w.year.id, classYear, direction: direction || null } },
           firstName: firstName || null, lastName: lastName || null,
           phone: phone || null, email: email || null,
           fatherName: fatherName || null, fatherPhone: fatherPhone || null,

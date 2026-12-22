@@ -6,10 +6,11 @@ import { prisma } from "@/lib/prisma";
 // Τμήμα (StudentGroup.subjects — ίδιος έλεγχος με το studentsInGroup() στο
 // api/class-events/route.ts).
 export async function getTeachersForStudent(
-  profileId: string
+  profileId: string,
+  schoolYearId: string
 ): Promise<{ id: string; name: string; subject: string }[]> {
   const studentGroups = await prisma.studentGroup.findMany({
-    where: { studentId: profileId },
+    where: { studentId: profileId, group: { schoolYearId } },
     include: {
       group: {
         include: {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 import { hoursForEvents, monthRange, currentMonthStr, getEventsForAssignments } from "@/lib/teachingHours";
 
 async function checkAdmin() {
@@ -11,13 +12,14 @@ async function checkAdmin() {
 
 export async function GET() {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const month = currentMonthStr();
   const range = monthRange(month);
 
   const teachers = await prisma.staffTeacher.findMany({
     orderBy: { fullName: "asc" },
-    include: { assignments: { include: { group: true } } },
+    include: { assignments: { where: { group: { schoolYearId: year.id } }, include: { group: true } } },
   });
 
   const result = await Promise.all(
@@ -28,7 +30,7 @@ export async function GET() {
         classYear: a.group.classYear,
         subject: a.subject,
       }));
-      const events = await getEventsForAssignments(assignments, range);
+      const events = await getEventsForAssignments(assignments, range, year.id);
       return {
         id: t.id,
         fullName: t.fullName,
@@ -46,6 +48,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (!(await checkAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { fullName, email, phone, notes, assignments } = await req.json();
   if (!fullName?.trim()) {

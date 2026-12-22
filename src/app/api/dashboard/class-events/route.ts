@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getCurrentYear } from "@/lib/schoolYear";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -13,15 +14,16 @@ export async function GET(req: NextRequest) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
 
+  const currentYear = await getCurrentYear();
   const studentGroups = await prisma.studentGroup.findMany({
-    where: { studentId: profileId },
+    where: { studentId: profileId, group: { schoolYearId: currentYear.id } },
     include: { group: true },
   });
   if (studentGroups.length === 0) return NextResponse.json([]);
 
   const groupNames = studentGroups.map((sg) => sg.group.name);
 
-  const where: any = { groupName: { in: groupNames } };
+  const where: any = { schoolYearId: currentYear.id, groupName: { in: groupNames } };
   if (from && to) {
     where.date = { gte: new Date(from + "T00:00:00.000Z"), lt: new Date(to + "T00:00:00.000Z") };
   }

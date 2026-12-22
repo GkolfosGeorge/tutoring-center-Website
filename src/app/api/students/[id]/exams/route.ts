@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -11,10 +12,11 @@ async function checkStaff() {
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
   const { id: studentId } = await params;
 
   const studentGroups = await prisma.studentGroup.findMany({
-    where: { studentId },
+    where: { studentId, group: { schoolYearId: year.id } },
     select: { groupId: true },
   });
   const groupIds = studentGroups.map(sg => sg.groupId);

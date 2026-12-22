@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -11,12 +12,13 @@ async function checkStaff() {
 
 export async function GET(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const { searchParams } = new URL(req.url);
   const studentId = searchParams.get("studentId");
 
   const grades = await prisma.grade.findMany({
-    where: studentId ? { studentId } : undefined,
+    where: { schoolYearId: year.id, ...(studentId ? { studentId } : {}) },
     include: { student: { include: { user: true } } },
     orderBy: { date: "desc" },
   });
@@ -26,11 +28,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { studentId, subject, examType, score, maxScore, date, notes } = await req.json();
 
   const grade = await prisma.grade.create({
     data: {
+      schoolYearId: w.year.id,
       studentId,
       subject,
       examType,
@@ -46,6 +51,8 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");

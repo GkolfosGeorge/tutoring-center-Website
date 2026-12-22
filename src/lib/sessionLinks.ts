@@ -5,9 +5,9 @@ import type { Prisma } from "@prisma/client";
 // (3 συνδέσεις σε server με 1 CPU) και αποτυγχάνουν με P2024.
 type Db = Prisma.TransactionClient;
 
-async function enrollmentIdsInGroup(db: Db, groupName: string, subject: string): Promise<string[]> {
+async function enrollmentIdsInGroup(db: Db, schoolYearId: string, groupName: string, subject: string): Promise<string[]> {
   const studentGroups = await db.studentGroup.findMany({
-    where: { group: { name: groupName } },
+    where: { group: { name: groupName, schoolYearId } },
     include: { student: { include: { enrollments: true } } },
   });
 
@@ -24,8 +24,8 @@ async function enrollmentIdsInGroup(db: Db, groupName: string, subject: string):
     .flatMap((sg) => sg.student.enrollments.filter((e) => e.subject === subject).map((e) => e.id));
 }
 
-export async function linkStudents(db: Db, groupName: string, subject: string, dates: Date[]) {
-  const ids = await enrollmentIdsInGroup(db, groupName, subject);
+export async function linkStudents(db: Db, schoolYearId: string, groupName: string, subject: string, dates: Date[]) {
+  const ids = await enrollmentIdsInGroup(db, schoolYearId, groupName, subject);
   if (ids.length === 0 || dates.length === 0) return;
   await db.sessionStatus.createMany({
     data: ids.flatMap((enrollmentId) => dates.map((date) => ({ enrollmentId, date, held: true }))),
@@ -37,8 +37,8 @@ export async function linkStudents(db: Db, groupName: string, subject: string, d
   });
 }
 
-export async function unlinkStudents(db: Db, groupName: string, subject: string, dates: Date[]) {
-  const ids = await enrollmentIdsInGroup(db, groupName, subject);
+export async function unlinkStudents(db: Db, schoolYearId: string, groupName: string, subject: string, dates: Date[]) {
+  const ids = await enrollmentIdsInGroup(db, schoolYearId, groupName, subject);
   if (ids.length === 0 || dates.length === 0) return;
   await db.sessionStatus.deleteMany({ where: { enrollmentId: { in: ids }, date: { in: dates } } });
 }

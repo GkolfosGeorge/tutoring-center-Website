@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -11,8 +12,10 @@ async function checkStaff() {
 
 export async function GET() {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const year = await getSelectedYear();
 
   const announcements = await prisma.announcement.findMany({
+    where: { schoolYearId: year.id },
     include: { groups: { include: { group: { select: { id: true, name: true } } } } },
     orderBy: { createdAt: "desc" },
   });
@@ -22,6 +25,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { message, groupIds } = await req.json();
 
@@ -34,6 +39,7 @@ export async function POST(req: NextRequest) {
 
   const announcement = await prisma.announcement.create({
     data: {
+      schoolYearId: w.year.id,
       message: message.trim(),
       groups: { create: (groupIds as string[]).map((groupId) => ({ groupId })) },
     },
@@ -45,6 +51,8 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");

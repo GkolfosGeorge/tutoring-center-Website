@@ -60,16 +60,10 @@ type SubjectRow = {
   checked: boolean;
 };
 
-function currentSchoolYear() {
-  const now = new Date();
-  const y = now.getFullYear();
-  return now.getMonth() >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
-}
-
 const EMPTY_FORM = {
   name: "", username: "", password: "",
   classYear: "Α' Λυκείου", direction: "",
-  groupIds: [] as string[], schoolYear: currentSchoolYear(),
+  groupIds: [] as string[],
   firstName: "", lastName: "", phone: "", email: "",
   fatherName: "", fatherPhone: "", motherName: "", motherPhone: "",
   primaryContact: "FATHER" as "FATHER" | "MOTHER",
@@ -164,6 +158,9 @@ export default function StudentsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [subjectRows, setSubjectRows] = useState<SubjectRow[]>([]);
   const [listSearch, setListSearch] = useState("");
+  const [showReturning, setShowReturning] = useState(false);
+  const [returning, setReturning] = useState<{ id: string; user: { name: string }; years: { classYear: string; schoolYear: { name: string } }[] }[] | null>(null);
+  const [returningSearch, setReturningSearch] = useState("");
   const [openYear, setOpenYear] = useState<string | null>(null);
 
   async function loadStudents() {
@@ -215,7 +212,6 @@ export default function StudentsPage() {
         classYear: form.classYear,
         direction: form.direction || null,
         groupIds: form.groupIds,
-        schoolYear: form.schoolYear || null,
         firstName: form.firstName || null,
         lastName: form.lastName || null,
         phone: form.phone || null,
@@ -266,8 +262,21 @@ export default function StudentsPage() {
 
   async function handleDelete(id: string, name: string) {
     if (!confirm(`Διαγραφή μαθητή "${name}";`)) return;
-    await fetch(`/api/students/${id}`, { method: "DELETE" });
+    let res = await fetch(`/api/students/${id}`, { method: "DELETE" });
+    if (res.status === 409) {
+      const body = await res.json().catch(() => ({}));
+      if (!confirm(`${body.error}\n\nΝα διαγραφεί οριστικά μαζί με όλο το ιστορικό του;`)) return;
+      res = await fetch(`/api/students/${id}?force=1`, { method: "DELETE" });
+    }
     loadStudents();
+  }
+
+  async function openReturning() {
+    setShowReturning(v => !v);
+    if (!returning) {
+      const res = await fetch("/api/students?available=1");
+      if (res.ok) setReturning(await res.json());
+    }
   }
 
   return (
@@ -288,12 +297,33 @@ export default function StudentsPage() {
               className="pl-9 w-56"
             />
           </div>
+          <Button variant="outline" onClick={openReturning}>Προσθήκη παλιού μαθητή</Button>
           <Button onClick={() => setShowForm(!showForm)}>
             <Plus className="w-4 h-4 mr-2" />
             Νέος Μαθητής
           </Button>
         </div>
       </div>
+
+      {showReturning && (
+        <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <p className="text-sm text-blue-900 mb-2">
+            Μαθητές που υπάρχουν στη βάση αλλά δεν συμμετέχουν σε αυτό το έτος. Τα στοιχεία τους διατηρούνται· διαλέγεις τάξη και μαθήματα από την καρτέλα τους.
+          </p>
+          <Input value={returningSearch} onChange={e => setReturningSearch(e.target.value)} placeholder="Αναζήτηση..." className="mb-2 max-w-xs bg-white" />
+          <div className="max-h-56 overflow-y-auto bg-white rounded-lg border border-gray-200 divide-y divide-gray-100">
+            {(returning ?? [])
+              .filter(r => r.user.name.toLowerCase().includes(returningSearch.toLowerCase()))
+              .map(r => (
+                <a key={r.id} href={`/admin/students/${r.id}`} className="flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50">
+                  <span className="font-medium text-gray-800">{r.user.name}</span>
+                  <span className="text-xs text-gray-400">{r.years[0] ? `${r.years[0].classYear} (${r.years[0].schoolYear.name})` : ""}</span>
+                </a>
+              ))}
+            {returning && returning.length === 0 && <p className="px-3 py-3 text-sm text-gray-400">Όλοι οι μαθητές συμμετέχουν ήδη σε αυτό το έτος.</p>}
+          </div>
+        </div>
+      )}
 
       {/* Student Creation Form */}
       <AnimatePresence>
@@ -330,10 +360,6 @@ export default function StudentsPage() {
                         selectedIds={form.groupIds}
                         onChange={ids => setForm({ ...form, groupIds: ids })}
                       />
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Σχολική Χρονιά</label>
-                        <Input value={form.schoolYear} onChange={e => setForm({ ...form, schoolYear: e.target.value })} placeholder="π.χ. 2025-2026" />
-                      </div>
                     </div>
                   </div>
 

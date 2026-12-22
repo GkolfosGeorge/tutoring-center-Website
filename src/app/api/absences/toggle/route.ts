@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getSelectedYear, getWritableYear } from "@/lib/schoolYear";
 
 async function checkStaff() {
   const session = await auth();
@@ -12,6 +13,8 @@ async function checkStaff() {
 // POST: toggle absence for studentId + subject + date
 export async function POST(req: NextRequest) {
   if (!(await checkStaff())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const w = await getWritableYear();
+  if (w.error) return w.error;
 
   const { studentId, subject, date, justified } = await req.json();
 
@@ -23,6 +26,7 @@ export async function POST(req: NextRequest) {
 
   const existing = await prisma.absence.findFirst({
     where: {
+      schoolYearId: w.year.id,
       studentId,
       subject,
       date: { gte: dayStart, lte: dayEnd },
@@ -35,6 +39,7 @@ export async function POST(req: NextRequest) {
   } else {
     const absence = await prisma.absence.create({
       data: {
+        schoolYearId: w.year.id,
         studentId,
         subject,
         date: dateObj,

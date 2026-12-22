@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { classYearStringToEnum } from "@/lib/evaluationClassYear";
 import { getTeachersForStudent } from "@/lib/evaluationTeachers";
+import { getCurrentYear } from "@/lib/schoolYear";
 
 type TeacherAnswerInput = {
   teacherId: string;
@@ -53,8 +54,9 @@ export async function POST(req: NextRequest) {
     institutionComment?: string;
   };
 
+  const currentYear = await getCurrentYear();
   const [studentTeachers, questionSets] = await Promise.all([
-    getTeachersForStudent(profileId),
+    getTeachersForStudent(profileId, currentYear.id),
     prisma.questionSet.findMany({
       where: { isActive: true, category: { in: ["TEACHER", "SELF", "INSTITUTION", "PORTAL"] } },
       include: { questions: true },
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
 
   const submission = await prisma.evaluationSubmission.create({
     data: {
+      schoolYearId: currentYear.id,
       classYear,
       studentName: typeof studentName === "string" && studentName.trim() ? studentName.trim() : null,
       selfComment: typeof selfComment === "string" && selfComment.trim() ? selfComment.trim() : null,
