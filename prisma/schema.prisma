@@ -57,6 +57,7 @@ model StudentProfile {
   user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments             SubjectEnrollment[]
   years                   StudentYear[]
+  theoryTests             TheoryTest[]
 }
 
 model SubjectEnrollment {
@@ -482,6 +483,7 @@ model SchoolYear {
   classEvents           ClassEvent[]
   announcements         Announcement[]
   evaluationSubmissions EvaluationSubmission[]
+  theoryTests           TheoryTest[]
 }
 
 // Η συμμετοχή ενός μαθητή σε ένα έτος, με την τάξη/κατεύθυνση ΤΟΥ έτους.
@@ -513,10 +515,10 @@ model StudentYear {
 // (code, version)). Ενεργή ερώτηση = η γραμμή με isCurrent. Κωδικός χωρίς isCurrent
 // γραμμή = διαγραμμένη από την τράπεζα.
 model BankQuestion {
-  id            String          @id @default(cuid())
+  id            String           @id @default(cuid())
   code          String
   version       Int
-  isCurrent     Boolean         @default(true)
+  isCurrent     Boolean          @default(true)
   grade         String
   unit          Int
   type          Int
@@ -527,8 +529,9 @@ model BankQuestion {
   family        String? // δύο της ίδιας ομάδας δεν μπαίνουν στο ίδιο τεστ
   figures       Json // {"sxhmata/06_E2": "<sha256>"}
   publicationId String
-  publication   BankPublication @relation(fields: [publicationId], references: [id])
-  createdAt     DateTime        @default(now())
+  publication   BankPublication  @relation(fields: [publicationId], references: [id])
+  createdAt     DateTime         @default(now())
+  testItems     TheoryTestItem[]
 
   @@unique([code, version])
   @@index([isCurrent, unit, type])
@@ -585,4 +588,44 @@ model BankStagingMeta {
   commitSha     String
   uploadedAt    DateTime
   questionCount Int
+}
+
+// ============================================================
+// Τεστ θεωρίας
+// Το τεστ δεν κρατά κείμενα: δείχνει με τη σειρά σε (κωδικό, έκδοση) της τράπεζας,
+// ώστε ένα παλιό τεστ να ξαναβγαίνει ίδιο.
+// ============================================================
+
+model TheoryTest {
+  id           String           @id @default(cuid())
+  code         String           @unique // "TH-7K4M2"
+  schoolYearId String
+  schoolYear   SchoolYear       @relation(fields: [schoolYearId], references: [id])
+  // null = τεστ τάξης από τον admin (κενή γραμμή ονόματος)
+  studentId    String?
+  student      StudentProfile?  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentName  String? // όπως τυπώθηκε
+  units        Int[]
+  difficulty   Int // 1-3
+  day          String // ημέρα Ελλάδας "2026-12-31"
+  daySeq       Int? // 1..όριο ανά μαθητή και ημέρα, null για τον admin
+  createdAt    DateTime         @default(now())
+  items        TheoryTestItem[]
+
+  // Δύο ταυτόχρονα αιτήματα δεν περνούν το ημερήσιο όριο.
+  @@unique([studentId, day, daySeq])
+  @@index([schoolYearId, createdAt])
+}
+
+model TheoryTestItem {
+  testId   String
+  position Int
+  code     String
+  version  Int
+  points   Int // οι μονάδες όταν φτιάχτηκε το τεστ
+  test     TheoryTest   @relation(fields: [testId], references: [id], onDelete: Cascade)
+  question BankQuestion @relation(fields: [code, version], references: [code, version])
+
+  @@id([testId, position])
+  @@index([code, version])
 }

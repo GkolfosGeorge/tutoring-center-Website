@@ -1,0 +1,318 @@
+% =====================================================================
+%  tesaki.sty  —  Στυλ για τα τεστ θεωρίας
+%  Μεταγλώττιση: XeLaTeX
+%  Ίδιες γραμματοσειρές & τόνοι γκρι με το βιβλίο (vivlio.sty).
+%  Τα αρχεία των τεστ περιέχουν ΜΟΝΟ περιεχόμενο.
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tesaki}[2026/10/07 Τεστ θεωρίας]
+
+% ---------------------------------------------------------------------
+% 1. Γλώσσα & γραμματοσειρές (ίδιες με το βιβλίο)
+% ---------------------------------------------------------------------
+\RequirePackage{amsmath}
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\RequirePackage{polyglossia}
+\setmainlanguage{greek}
+\setotherlanguage{english}
+
+\setmainfont{NewCM10-Book.otf}[
+  BoldFont       = NewCM10-Bold.otf,
+  ItalicFont     = NewCM10-BookItalic.otf,
+  BoldItalicFont = NewCM10-BoldItalic.otf]
+\newfontfamily\greekfont{NewCM10-Book.otf}[
+  Script=Greek,
+  BoldFont       = NewCM10-Bold.otf,
+  ItalicFont     = NewCM10-BookItalic.otf,
+  BoldItalicFont = NewCM10-BoldItalic.otf]
+\setmathfont{NewCMMath-Book.otf}
+
+\RequirePackage{newunicodechar}
+\newunicodechar{΄}{’}
+
+% ---------------------------------------------------------------------
+% 2. Σελίδα
+% ---------------------------------------------------------------------
+\RequirePackage[a4paper,top=1.6cm,bottom=2.2cm,left=2cm,right=2cm,
+                footskip=1cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{1.5em}
+
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{tikz}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{enumitem}
+\RequirePackage{etoolbox}
+\RequirePackage{lastpage}
+\RequirePackage{fancyhdr}
+
+\newif\iftesaki@lyseis   % true στην έκδοση με λύσεις
+
+\definecolor{skouro}{gray}{0.10}
+\definecolor{mple}{gray}{0.25}
+\definecolor{anoixto}{gray}{0.95}
+\definecolor{plaisio}{gray}{0.60}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+
+% ---------------------------------------------------------------------
+% 3. Στοιχεία τεστ (ορίζονται στο αρχείο του τεστ)
+% ---------------------------------------------------------------------
+\newcommand{\tesaki@titlos}{ΕΞΕΤΑΣΗ ΘΕΩΡΙΑΣ}
+\newcommand{\tesaki@taxi}{Γ΄ ΤΑΞΗΣ ΗΜΕΡΗΣΙΟΥ ΓΕΝΙΚΟΥ ΛΥΚΕΙΟΥ}
+\newcommand{\tesaki@diarkeia}{10}
+\newcommand{\tesaki@imerominia}{}
+\newcommand{\tesaki@logo}{logo.png}
+\newcommand{\tesaki@onoma}{}      % κενό -> γραμμή με τελείες (τεστ τάξης)
+\newcommand{\tesaki@kodikos}{}    % κωδικός τεστ, π.χ. TH-7K4M2
+\newcommand{\tesaki@enotites}{}   % π.χ. 12, 14, 15
+\newcommand{\tesaki@dyskolia}{}   % Εύκολο / Μέτριο / Δύσκολο
+
+\newcommand{\Titlos}[1]{\renewcommand{\tesaki@titlos}{#1}}
+\newcommand{\Taxi}[1]{\renewcommand{\tesaki@taxi}{#1}}
+\newcommand{\Diarkeia}[1]{\renewcommand{\tesaki@diarkeia}{#1}}
+\newcommand{\Imerominia}[1]{\renewcommand{\tesaki@imerominia}{#1}}
+\newcommand{\Logo}[1]{\renewcommand{\tesaki@logo}{#1}}
+\newcommand{\Onoma}[1]{\renewcommand{\tesaki@onoma}{#1}}
+\newcommand{\Kodikos}[1]{\renewcommand{\tesaki@kodikos}{#1}}
+\newcommand{\Enotites}[1]{\renewcommand{\tesaki@enotites}{#1}}
+\newcommand{\Dyskolia}[1]{\renewcommand{\tesaki@dyskolia}{#1}}
+
+% Υποσέλιδο: κωδικός τεστ αριστερά, σελίδα στο κέντρο
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\color{mple}\tesaki@kodikos}
+\fancyfoot[C]{\thepage\ifdefempty{\tesaki@kodikos}{}{\,/\,\pageref*{LastPage}}}
+\fancyfoot[R]{\iftesaki@lyseis\small\bfseries\color{mple}ΛΥΣΕΙΣ\fi}
+
+% ---------------------------------------------------------------------
+% 4. Σύνολο μονάδων — υπολογίζεται αυτόματα (χρειάζεται 2 μεταγλωττίσεις)
+% ---------------------------------------------------------------------
+\newcounter{tesaki@monades}
+\newcommand{\tesaki@synolo}{??}
+\AtEndDocument{%
+  \immediate\write\@auxout{\gdef\string\tesaki@synolo{\the\value{tesaki@monades}}}}
+
+% ---------------------------------------------------------------------
+% 5. Κεφαλίδα:  \Kefalida
+%    Αριστερά τα στοιχεία, δεξιά το λογότυπο και το κουτί βαθμού.
+% ---------------------------------------------------------------------
+\newcommand{\tesaki@syntelestis}{%
+  \expandafter\tesaki@komma\expanded{\fpeval{round(100/\tesaki@synolo,3)}}..\relax}
+\def\tesaki@komma#1.#2.#3\relax{#1\if\relax\detokenize{#2}\relax\else,#2\fi}
+\newcommand{\tesaki@grammi}[1]{%
+  \leavevmode\hbox to #1{\color{plaisio}\dotfill}}
+
+\newcommand{\Kefalida}{%
+  \noindent
+  \begin{minipage}[t]{0.56\linewidth}
+    \vspace{0pt}\bfseries\renewcommand{\baselinestretch}{1.35}\selectfont
+    {\large\color{skouro}\tesaki@titlos}\par
+    \tesaki@taxi\par
+    ΔΙΑΡΚΕΙΑ: \tesaki@diarkeia\ ΛΕΠΤΑ\par
+    \medskip
+    ΟΝΟΜΑΤΕΠΩΝΥΜΟ:\ \ifdefempty{\tesaki@onoma}{{\color{plaisio}\dotfill}\hspace*{0.5cm}}{{\mdseries\tesaki@onoma}}\par
+    ΗΜΕΡΟΜΗΝΙΑ:\ \ifdefempty{\tesaki@imerominia}{\tesaki@grammi{3.5cm}}{\mdseries\tesaki@imerominia}\par
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.40\linewidth}
+    \vspace{0pt}
+    \begin{tcolorbox}[enhanced, arc=2.5mm, boxrule=0.6pt, colframe=plaisio,
+                      colback=white, left=6pt, right=6pt, top=6pt, bottom=6pt,
+                      halign=center, before skip=0pt, after skip=6pt]
+      \IfFileExists{\tesaki@logo}
+        {\includegraphics[width=\linewidth]{\tesaki@logo}}
+        {\rule{0pt}{1.4cm}{\small (λογότυπο)}}
+    \end{tcolorbox}
+    \begin{tcolorbox}[enhanced, arc=2.5mm, boxrule=0.6pt, colframe=plaisio,
+                      colback=anoixto, left=8pt, right=8pt, top=5pt, bottom=5pt,
+                      before skip=0pt, after skip=0pt]
+      \bfseries ΒΑΘΜΟΣ:\hfill
+      \ifboolexpr{test {\ifdefstring{\tesaki@synolo}{100}} or test {\ifdefstring{\tesaki@synolo}{??}}}
+        {\rule{1.6cm}{0pt}\ \large/\,\tesaki@synolo}
+        {% λιγότερες από 100 μονάδες: δίπλα και η αναγωγή στα 100
+         \rule{0.9cm}{0pt}/\,\tesaki@synolo\hfill=\hfill\rule{0.9cm}{0pt}/\,100%
+         \iftesaki@lyseis\par{\small\mdseries Αναγωγή: βαθμός × \tesaki@syntelestis}\fi}
+    \end{tcolorbox}
+  \end{minipage}
+  \par\medskip
+  \ifdefempty{\tesaki@kodikos}{}{%
+    {\small\textbf{Κωδικός:} \tesaki@kodikos\hfill
+     \textbf{Ενότητες:} \tesaki@enotites\hfill
+     \textbf{Δυσκολία:} \tesaki@dyskolia}\par}
+  {\color{plaisio}\rule{\linewidth}{0.6pt}}\par\bigskip}
+
+% ---------------------------------------------------------------------
+% 6. Ερώτηση:  ΕΡΩΤΗΣΗ 1 (35μ.)
+%
+%   \begin{thema}{35}
+%     Κείμενο ερώτησης ...
+%   \end{thema}
+%
+%   Η αρίθμηση είναι αυτόματη, οι μονάδες αθροίζονται στο ΒΑΘΜΟΣ: /100.
+% ---------------------------------------------------------------------
+\newcounter{thema}
+\NewDocumentEnvironment{thema}{m +b}{%
+  \stepcounter{thema}%
+  \addtocounter{tesaki@monades}{#1}%
+  \par\addvspace{14pt}\noindent
+  {\bfseries\color{skouro}ΕΡΩΤΗΣΗ \thethema\ (#1μ.)}\par\nopagebreak
+  \vspace{2pt}#2\par}{}
+
+% ---------------------------------------------------------------------
+% 7. Χώρος απάντησης
+%   \xwros{4cm}     -> λευκός χώρος
+%   \grammes{6}     -> 6 διακεκομμένες γραμμές για γράψιμο
+%   Στην έκδοση με \Lyseis ο χώρος παραλείπεται (τη θέση του παίρνει η απάντηση).
+% ---------------------------------------------------------------------
+\newcommand{\xwros}[1]{\iftesaki@lyseis\else\par\vspace*{#1}\fi}
+\newcommand{\grammes}[1]{\iftesaki@lyseis\else\tesaki@grammes{#1}\fi}
+\newcommand{\tesaki@grammes}[1]{%
+  \par\vspace{6pt}%
+  \foreach \i in {1,...,#1}{%
+    \noindent{\color{plaisio}\dotfill}\par\vspace{0.55cm}}}
+
+% Επιλογές α. β. γ. δ. (πολλαπλής επιλογής)
+\newcommand{\grgramma}[1]{\expandafter\tesaki@grgramma\csname c@#1\endcsname}
+\newcommand{\tesaki@grgramma}[1]{%
+  \ifcase#1\or α\or β\or γ\or δ\or ε\or στ\or ζ\or η\or θ\or ι\fi}
+\AddEnumerateCounter{\grgramma}{\tesaki@grgramma}{στ}
+\newlist{epiloges}{enumerate}{1}
+\setlist[epiloges]{label=\grgramma*., leftmargin=2.2em, itemsep=2pt, topsep=3pt}
+
+% ---------------------------------------------------------------------
+% 8. Λύσεις (έκδοση καθηγητή)
+%   \begin{lysi} ... \end{lysi}
+%   Στο αρχείο του τεστ:  \Lyseis  -> εμφανίζει τις λύσεις
+%   Χωρίς \Lyseis οι λύσεις κρύβονται (έκδοση μαθητή).
+% ---------------------------------------------------------------------
+\newcommand{\Lyseis}{\tesaki@lyseistrue}
+\NewDocumentEnvironment{lysi}{+b}{%
+  \iftesaki@lyseis
+    \begin{tcolorbox}[enhanced, breakable, frame hidden, colback=white,
+        borderline west={1.6pt}{0pt}{plaisio}, arc=0pt, boxrule=0pt,
+        left=11pt, right=2pt, top=1pt, bottom=1pt,
+        before skip=4pt, after skip=6pt,
+        before upper={\setlength{\parskip}{4pt}}]
+      {\bfseries\color{mple}Απάντηση:}\ #1
+    \end{tcolorbox}%
+  \fi}{}
+
+% ---------------------------------------------------------------------
+% 9. Προσθήκες για τα αυτόματα τεστ
+%   \kod{Γ_03_1_014}  -> κωδικός ερώτησης, φαίνεται ΜΟΝΟ στην έκδοση με λύσεις
+%   \begin{meros}{Α}{ΟΡΙΣΜΟΙ - ΔΙΑΤΥΠΩΣΕΙΣ}{3}{5} ... \end{meros}
+%        -> μπάρα ενότητας: γράμμα, τίτλος, πλήθος x μονάδες (αθροίζονται στον ΒΑΘΜΟ)
+%   \begin{erotiseis} \item ... \end{erotiseis}  -> 1. 2. 3.   (Α, Β, Ε)
+%   \begin{protaseis} \item ... \end{protaseis}  -> α. β. γ.   (Γ, Δ)
+%   \slapant{Λάθος}  -> απάντηση στο τέλος της γραμμής, ΜΟΝΟ στην έκδοση με λύσεις
+% ---------------------------------------------------------------------
+\newcommand{\kod}[1]{\iftesaki@lyseis{\footnotesize\color{plaisio}[\detokenize{#1}]}\ \fi}
+\newlist{protaseis}{enumerate}{1}
+\setlist[protaseis]{label=\grgramma*., leftmargin=2.2em, itemsep=3pt, topsep=3pt}
+\newlist{erotiseis}{enumerate}{1}
+\setlist[erotiseis]{label=\textbf{\arabic*.}, leftmargin=2.2em, itemsep=5pt, topsep=3pt}
+\newcommand{\slapant}[1]{\iftesaki@lyseis{\unskip\nobreak\hfil\penalty50\hskip1em\null\nobreak\hfil\mbox{\bfseries\color{mple}#1}\parfillskip=0pt\finalhyphendemerits=0\par}\fi}
+\RequirePackage{needspace}
+\newcommand{\tesaki@bara}[3]{%
+  \begin{tikzpicture}[baseline=(current bounding box.center)]
+    \def\w{\linewidth-0.6pt}
+    \begin{scope}
+      \clip[rounded corners=2.5mm] (0,0) rectangle (\w,0.68);
+      \fill[gray!25] (0,0) rectangle (1.2,0.68);
+      \fill[gray!25] (\w-3.1cm,0) rectangle (\w,0.68);
+      \draw[plaisio] (1.2,0)--(1.2,0.68) (\w-3.1cm,0)--(\w-3.1cm,0.68);
+    \end{scope}
+    \draw[plaisio,line width=0.6pt,rounded corners=2.5mm] (0,0) rectangle (\w,0.68);
+    \node[text=skouro] at (0.6,0.34) {\bfseries\large #1};
+    \node[text=skouro,anchor=west] at (1.4,0.34) {\bfseries #2};
+    \node[text=mple] at (\w-1.55cm,0.34) {#3};
+  \end{tikzpicture}}
+\NewDocumentEnvironment{meros}{m m m m}{%
+  \addtocounter{tesaki@monades}{\numexpr#3*#4\relax}%
+  \par\needspace{2.6cm}\addvspace{13pt}\noindent
+  \tesaki@bara{#1}{#2}{\ifnum#3=1 #4 μονάδες\else #3 × #4 μονάδες\fi}\par\nopagebreak\vspace{3pt}}{\par}
+
+% ---------------------------------------------------------------------
+% 10. Εντολές της Τράπεζας Ερωτήσεων που χρησιμοποιούν οι ερωτήσεις και τα σχήματα
+% ---------------------------------------------------------------------
+\RequirePackage{mathtools,colortbl,array,tabularx}
+
+% σύμβολα που γράφτηκαν ως απλό κείμενο στις λύσεις
+\newunicodechar{΄}{’}
+\newunicodechar{≠}{\ensuremath{\neq}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{→}{\ensuremath{\to}}
+\newunicodechar{∈}{\ensuremath{\in}}
+\newunicodechar{∪}{\ensuremath{\cup}}
+\newunicodechar{⁺}{\ensuremath{^{+}}}
+\newunicodechar{⁻}{\ensuremath{^{-}}}
+\newunicodechar{√}{\ensuremath{\surd}}
+\newunicodechar{∞}{\ensuremath{\infty}}
+\newunicodechar{²}{\ensuremath{^{2}}}
+\newunicodechar{³}{\ensuremath{^{3}}}
+\newunicodechar{₀}{\ensuremath{_{0}}}
+\newunicodechar{∘}{\ensuremath{\circ}}
+\newunicodechar{ℓ}{\ensuremath{\ell}}
+\newunicodechar{⊆}{\ensuremath{\subseteq}}
+\newunicodechar{⇔}{\ensuremath{\Leftrightarrow}}
+\newunicodechar{⇒}{\ensuremath{\Rightarrow}}
+\newunicodechar{−}{\ensuremath{-}}
+
+\AtBeginDocument{%
+  \NewCommandCopy{\tr@frac}{\frac}%
+  \RenewDocumentCommand{\frac}{mm}{\mathchoice{\tr@frac{#1}{#2}}{\dfrac{#1}{#2}}{\tr@frac{#1}{#2}}{\tr@frac{#1}{#2}}}%
+  \NewCommandCopy{\tr@lim}{\lim}%
+  \RenewDocumentCommand{\lim}{}{\tr@lim\limits}%
+  \NewCommandCopy{\tr@int}{\int}%
+  \RenewDocumentCommand{\int}{t\limits e{_^}}{%
+    \mathop{\mathchoice
+      {\tr@int\IfValueT{#2}{_{#2}}\IfValueT{#3}{^{#3}}}%
+      {\displaystyle\tr@int\IfValueT{#2}{_{#2}}\IfValueT{#3}{^{#3}}}%
+      {\tr@int\IfValueT{#2}{_{#2}}\IfValueT{#3}{^{#3}}}%
+      {\tr@int\IfValueT{#2}{_{#2}}\IfValueT{#3}{^{#3}}}}\nolimits}}
+
+% πίνακας επιλογών (οι «epiloges» ορίζονται παραπάνω)
+\ExplSyntaxOn
+\seq_new:N \l__tr_ep_seq
+\tl_new:N  \l__tr_ep_tl
+\int_new:N \l__tr_ep_int
+\NewDocumentEnvironment{epilogespinakas}{O{2} +b}
+  {
+    \seq_set_split:Nnn \l__tr_ep_seq { \item } {#2}
+    \seq_pop_left:NN \l__tr_ep_seq \l_tmpa_tl
+    \tl_clear:N \l__tr_ep_tl
+    \int_zero:N \l__tr_ep_int
+    \seq_map_inline:Nn \l__tr_ep_seq
+      {
+        \int_incr:N \l__tr_ep_int
+        \tl_put_right:Nx \l__tr_ep_tl
+          { \exp_not:N \tesaki@grgramma { \int_use:N \l__tr_ep_int } . \exp_not:N \enspace }
+        \tl_put_right:Nn \l__tr_ep_tl { ##1 }
+        \int_compare:nNnTF { \int_mod:nn { \l__tr_ep_int } {#1} } = { 0 }
+          { \tl_put_right:Nn \l__tr_ep_tl { \\ \hline } }
+          { \tl_put_right:Nn \l__tr_ep_tl { & } }
+      }
+    \int_compare:nNnF { \int_mod:nn { \l__tr_ep_int } {#1} } = { 0 }
+      {
+        \prg_replicate:nn { #1 - \int_mod:nn { \l__tr_ep_int } {#1} - 1 }
+          { \tl_put_right:Nn \l__tr_ep_tl { & } }
+        \tl_put_right:Nn \l__tr_ep_tl { \\ \hline }
+      }
+    \par\smallskip\noindent
+    \group_begin:
+      \renewcommand{\arraystretch}{1.8}
+      \begin{tabularx}{\linewidth}{|*{#1}{X|}}
+        \hline \l__tr_ep_tl
+      \end{tabularx}
+    \group_end:
+    \par\smallskip
+  }{}
+\ExplSyntaxOff
+
+\endinput

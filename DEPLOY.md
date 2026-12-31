@@ -37,6 +37,24 @@ sudo nginx -t && sudo systemctl reload nginx
 scp -r private-uploads/* ΧΡΗΣΤΗΣ@IP:/var/lib/frontistirio/uploads/
 ```
 
+### TeX για τα «Τεστ θεωρίας» (μία φορά)
+
+Μικρή εγκατάσταση TeX Live από τα πακέτα της Ubuntu (όχι `texlive-full`):
+
+```bash
+sudo apt install --no-install-recommends texlive-xetex texlive-latex-recommended texlive-latex-extra \
+  texlive-pictures texlive-science texlive-lang-greek fonts-texgyre lmodern
+sudo apt install --no-install-recommends texlive-fonts-extra   # μόνο αν λείπουν τα New Computer Modern
+kpsewhich NewCM10-Book.otf NewCMMath-Book.otf tcolorbox.sty needspace.sty lastpage.sty gloss-greek.ldf
+```
+
+Η τελευταία εντολή πρέπει να τυπώσει έξι διαδρομές. Το `texlive-fonts-extra` είναι πολύ μεγάλο: αν
+θέλεις μόνο τις γραμματοσειρές, κατέβασε το πακέτο `newcomputermodern` από το CTAN και βάλε τα `.otf`
+στο `/usr/local/share/texmf/fonts/opentype/public/newcomputermodern/`, μετά `sudo mktexlsr`.
+
+Στο `.env`: `THEORY_TEST_DIR=/var/lib/frontistirio/theory-tests` (ιδιωτικός φάκελος· τα PDF σβήνονται
+μόνα τους μετά από 30 ημέρες και ξαναφτιάχνονται όταν ζητηθούν, άρα δεν χρειάζονται backup).
+
 ## 1. Νέο deploy μετά από αλλαγή
 
 Πρώτα `git push` από τον υπολογιστή σου. Μετά στον server:

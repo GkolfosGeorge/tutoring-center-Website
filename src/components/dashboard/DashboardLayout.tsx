@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   CalendarDays, BookOpen, UserX, FolderOpen, Star,
-  Menu, ChevronRight, Bell
+  Menu, ChevronRight, Bell, FileQuestion
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Footer from "@/components/layout/Footer";
@@ -15,21 +15,26 @@ import NotificationsModal, { type Announcement } from "./NotificationsModal";
 
 const NOTIFICATIONS_ITEM = { href: null, label: "Ειδοποιήσεις", icon: Bell };
 
+const THEORY_TEST_ITEM = { href: "/dashboard/theory-test", label: "Τεστ θεωρίας", icon: FileQuestion };
+
 const navItems = [
   NOTIFICATIONS_ITEM,
   { href: "/dashboard", label: "Ημερολόγιο", icon: CalendarDays },
   { href: "/dashboard/grades", label: "Βαθμοί", icon: BookOpen },
   { href: "/dashboard/absences", label: "Απουσίες", icon: UserX },
   { href: "/dashboard/files", label: "Αρχεία", icon: FolderOpen },
+  THEORY_TEST_ITEM,
   { href: "/dashboard/evaluation", label: "Αξιολόγηση", icon: Star },
 ];
 
 export default function DashboardLayout({
   children,
   userName,
+  showTheoryTest,
 }: {
   children: React.ReactNode;
   userName: string;
+  showTheoryTest: boolean;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -80,7 +85,7 @@ export default function DashboardLayout({
         </div>
 
         <nav className="px-3 py-4 space-y-1">
-          {navItems.map((item) => {
+          {navItems.filter((item) => showTheoryTest || item !== THEORY_TEST_ITEM).map((item) => {
             if (!item.href) {
               return (
                 <button
