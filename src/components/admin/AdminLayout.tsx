@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Users, FolderOpen,
-  FileText, Trophy, LogOut, Menu, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone, BarChart3, UserSquare2
+  FileText, Trophy, LogOut, Menu, ChevronRight, CalendarDays, Layers, ClipboardList, Megaphone, BarChart3, UserSquare2, Library
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import Footer from "@/components/layout/Footer";
@@ -24,6 +24,7 @@ const navItems = [
   { href: "/admin/students", label: "Μαθητές", icon: Users },
   { href: "/admin/files", label: "Αρχεία", icon: FolderOpen },
   { href: "/admin/exams", label: "Τέστ/Διαγωνίσματα", icon: ClipboardList },
+  { href: "/admin/question-bank", label: "Τράπεζα Ερωτήσεων", icon: Library },
   { href: "/admin/evaluation", label: "Αξιολόγηση", icon: BarChart3 },
   { href: "/admin/blog", label: "Edu-Shots Blog", icon: FileText },
   { href: "/admin/success-stories", label: "Βαθμοί Πανελληνίων/Επιτυχόντες", icon: Trophy },

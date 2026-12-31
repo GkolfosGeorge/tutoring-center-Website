@@ -245,6 +245,14 @@
 - ΧΩΡΙΣ Co-Authored-By γραμμές
 - Μικρά, καθαρά commits ανά task
 
+## Τράπεζα Ερωτήσεων Θεωρίας — σύνδεση με το site (2026-12-31)
+Πηγή: **ιδιωτικό** repo `GkolfosGeorge/Questions_Bank`. **Αυτό το repo είναι δημόσιο: ποτέ ερωτήσεις, λύσεις, σχήματα ή δείγματα της τράπεζας εδώ** (ούτε σε tests/fixtures).
+- **Ροή**: push στην τράπεζα → Action (`.github/workflows/site.yml` εκεί: `elegxos` → `pdf` → `json` → `site_upload.py` + `psql`) → πίνακες αναμονής `BankStaging*` → `/admin/question-bank` (διαφορές, «Δημοσίευση») → `BankQuestion`/`BankFigure`/`BankUnit`/`BankPublication`. Το site διαβάζει μόνο από τη Neon.
+- **`BankQuestion` = μία γραμμή ανά (code, version)**, αμετάβλητη· ενεργή = `isCurrent`. Διαγραμμένη = κωδικός χωρίς `isCurrent`. Τα παλιά τεστ πρέπει να δείχνουν σε (code, version). Σχήματα: `figures` = όνομα → sha256, περιεχόμενο στο `BankFigure`.
+- Νέα έκδοση με κάθε αλλαγή (εκφώνηση, λύση, δυσκολία, `in_tests`, σχήμα, `family`, ενότητα). Πάνω από 10% διαγραφές → δεύτερη επιβεβαίωση (και στον server).
+- Λογική σύγκρισης `src/lib/questionBank/diff.ts` (καθαρή), δημοσίευση `store.ts` (μία Serializable transaction). Η τράπεζα δεν είναι ανά εκπαιδευτικό έτος (χωρίς `getWritableYear()`).
+- Χρήστης βάσης του Action: `qb_ci` (`scripts/qb-ci-role.sql`), δικαιώματα μόνο στους `BankStaging*`. Secret `QB_DATABASE_URL` στο repo της τράπεζας. **Νέα στήλη/πίνακας αναμονής ⇒ ενημέρωσε `site_upload.py` και τα GRANT.**
+- Migration `20261231120000_question_bank`. Γεννήτρια τεστ: δεν έχει φτιαχτεί ακόμα.
 ## Τρέχουσα κατάσταση (ενημέρωσε όποτε αλλάζει κάτι σημαντικό)
 - [x] Βάση: Neon PostgreSQL, επιβεβαιωμένο και λειτουργικό (βλ. "Database connection" παραπάνω για gotchas)
 - [ ] Deployment στο Hetzner: όχι ακόμα live

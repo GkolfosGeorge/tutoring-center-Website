@@ -502,3 +502,87 @@ model StudentYear {
   @@unique([studentId, schoolYearId])
   @@index([schoolYearId])
 }
+
+// ============================================================
+// Τράπεζα ερωτήσεων θεωρίας
+// Πηγή είναι το ιδιωτικό repo της τράπεζας. Το GitHub Action του γράφει ΜΟΝΟ στους
+// πίνακες αναμονής (BankStaging*)· ο admin τους δημοσιεύει στους υπόλοιπους.
+// ============================================================
+
+// Μία έκδοση ερώτησης. Δεν αλλάζει ποτέ το περιεχόμενό της (τα παλιά τεστ δείχνουν σε
+// (code, version)). Ενεργή ερώτηση = η γραμμή με isCurrent. Κωδικός χωρίς isCurrent
+// γραμμή = διαγραμμένη από την τράπεζα.
+model BankQuestion {
+  id            String          @id @default(cuid())
+  code          String
+  version       Int
+  isCurrent     Boolean         @default(true)
+  grade         String
+  unit          Int
+  type          Int
+  difficulty    Int? // null σε αποδείξεις (1) και ορισμούς (2)
+  question      String
+  solution      String
+  inTests       Boolean
+  family        String? // δύο της ίδιας ομάδας δεν μπαίνουν στο ίδιο τεστ
+  figures       Json // {"sxhmata/06_E2": "<sha256>"}
+  publicationId String
+  publication   BankPublication @relation(fields: [publicationId], references: [id])
+  createdAt     DateTime        @default(now())
+
+  @@unique([code, version])
+  @@index([isCurrent, unit, type])
+}
+
+model BankFigure {
+  name      String // "sxhmata/06_E2"
+  hash      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@id([name, hash])
+}
+
+model BankUnit {
+  number Int    @id
+  title  String
+}
+
+model BankPublication {
+  id          String         @id @default(cuid())
+  publishedAt DateTime       @default(now())
+  commitSha   String
+  added       Int
+  changed     Int
+  removed     Int
+  questions   BankQuestion[]
+}
+
+model BankStagingQuestion {
+  code       String  @id
+  grade      String
+  unit       Int
+  type       Int
+  difficulty Int?
+  question   String
+  solution   String
+  inTests    Boolean
+  family     String?
+}
+
+model BankStagingFigure {
+  name    String @id
+  content String
+}
+
+model BankStagingUnit {
+  number Int    @id
+  title  String
+}
+
+model BankStagingMeta {
+  id            Int      @id
+  commitSha     String
+  uploadedAt    DateTime
+  questionCount Int
+}
